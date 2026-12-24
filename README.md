@@ -57,9 +57,13 @@ The **Hyper Coal Generator, Hyper Fuel Generator and Hyper Nuclear Power Plant**
 
 ### AWESOME Sink
 
+![Hyper AWESOME Sink Mk.1 to Mk.6 and the Flux: 2,400 to 120,000 items a minute, and up to 240,000 on the Flux](docs/media/lineup-sink.png)
+
 The **Hyper AWESOME Sink** takes up to its tier's belt rate from its one belt, 2,400 to 120,000 items a minute (the Flux up to 240,000), for the same points an item as the vanilla sink. It draws power only while it sinks. It has no copy and paste.
 
 ### Power Storage
+
+![Hyper Power Storage Mk.1 to Mk.6 and the Flux: one battery, then clusters of 3, 5 and 9, holding 1,000 to 25,000 MWh](docs/media/lineup-storage.png)
 
 The **Hyper Power Storage** holds 10, 25, 50, 100, 175 and 250 times a vanilla battery from Mk.1 to Mk.6, 1,000 to 25,000 MWh, and charges at as many MW, so every tier fills in an hour. The Flux holds what you type, up to 25,000 MWh (typing less than it holds loses the rest). It gives out as fast as the grid needs and draws nothing. It has no copy and paste.
 
@@ -70,13 +74,16 @@ From Mk.2 it is a cluster of batteries, one on each foundation (3 in a row at Mk
 
 ### Blueprint Designers
 
-Three Blueprint Designers bigger than the vanilla Mk.3, which is 6 × 6 × 6 foundations:
+![The vanilla Mk.3 Blueprint Designer beside the Hyper Blueprint Designer Large, Huge, Giant and Flux, to scale: 6, 8, 12, 16 and 24 foundations a side](docs/media/lineup-designers.png)
+
+Four Blueprint Designers bigger than the vanilla Mk.3, which is 6 × 6 × 6 foundations:
 
 | Designer | Foundations | Metres a side | Cost |
 | --- | --- | --- | --- |
 | **Hyper Blueprint Designer Large** | 8 × 8 × 8 | 64 | 2 × the Mk.3 |
 | **Hyper Blueprint Designer Huge** | 12 × 12 × 12 | 96 | 3 × the Mk.3 |
 | **Hyper Blueprint Designer Giant** | 16 × 16 × 16 | 128 | 4 × the Mk.3 |
+| **Hyper Blueprint Designer Flux** | 24 × 24 × 24 | 192 | 6 × the Mk.3 |
 
 They work as the vanilla ones do. A blueprint saved in one of these does not load into the smaller vanilla designers. Each has its own research in the Hypermachines tree, one after the other, with no machine tier needed first.
 

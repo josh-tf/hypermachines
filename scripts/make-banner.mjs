@@ -35,6 +35,12 @@ const POWER = await lineup([['HyperCoalGenerator', 0, 'Hyper Coal Generator', '7
   ['HyperNuclearPowerPlant', 5, 'Hyper Nuclear Power Plant', '625,000 MW, 250× vanilla'], ['HyperGeothermalGenerator', 6, 'Hyper Geothermal Generator', 'the power you type, up to 250×']], 400, 200);
 const SINK = await lineup(RATES.map((r, t) => ['HyperAwesomeSink', t, '', `${r} items a minute`]), 195, 150);
 const STORAGE = await lineup(['1,000', '2,500', '5,000', '10,000', '17,500', '25,000', 'up to 25,000'].map((m, t) => ['HyperPowerStorage', t, '', `${m} MWh`]), 195, 150);
+// The Blueprint Designers, to scale with each other: the widths are the outer sizes, 10 m of border and the foundations.
+const DESIGNERS = `<div style="height:100%;display:flex;align-items:flex-end;justify-content:space-evenly;padding:0 6px 20px">${(await Promise.all(
+  [['BlueprintDesignerMk3', 6, 'Vanilla Mk.3'], ['HyperblueprintDesignerLarge', 8, 'Large'], ['HyperblueprintDesignerHuge', 12, 'Huge'], ['HyperblueprintDesignerGiant', 16, 'Giant'], ['HyperblueprintDesignerFlux', 24, 'Flux']]
+    .map(async ([m, n, name]) => `<div style="text-align:center;white-space:nowrap"><img src="${await img(m)}" style="width:${1.35 * (n * 8 + 10)}px">
+  <div style="font:700 16px Plate;color:${n > 6 ? '#ebf0ff' : '#9fb3c3'};margin-top:10px">${name}</div>
+  <div style="font:700 12px Plate;color:#9fb3c3;margin-top:3px">${n} × ${n} × ${n}</div></div>`))).join('')}</div>`;
 const css = `@font-face{font-family:Plate;src:url(data:font/ttf;base64,${await b64(FONT)});font-weight:700}
 *{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:Arial,sans-serif;
 background:#1a2733;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:100px 100px,100px 100px,20px 20px,20px 20px}
@@ -55,6 +61,7 @@ const pages = {
   'lineup-power.png': [860, 600, POWER],
   'lineup-sink.png': [860, 460, SINK],
   'lineup-storage.png': [860, 460, STORAGE],
+  'lineup-designers.png': [860, 400, DESIGNERS],
   'logo.png': [512, 512, `<div style="position:relative;height:100%">
     <div class=t style="position:absolute;top:26px;width:100%;text-align:center;font-size:56px">HYPERMACHINES</div>
     <img src="${SME}" style="position:absolute;left:14px;top:96px;width:300px">

@@ -7,7 +7,7 @@ Unofficial Satisfactory mod: six tiers and the Flux of every production machine,
 
 **One machine where you'd build a thousand.**
 
-Every production machine, extractor and generator in the game, from the Constructor to the Nuclear Power Plant, plus the AWESOME Sink and Power Storage, in six new tiers plus the Flux, whose rate you type into each machine. Up to 240,000 items a minute through one machine, each tier fed by a single belt or pipe of the same tier.
+Every production machine, extractor and generator in the game, from the Constructor to the Nuclear Power Plant, plus the AWESOME Sink and Power Storage, in six new tiers plus the Flux, whose rate you type into each machine. Up to 240,000 items a minute through one machine, each tier fed by a single belt or pipe of the same tier. Plus four Blueprint Designers bigger than the vanilla Mk.3.
 
 **You'll need faster belts and pipes.** A vanilla belt (1,200 a minute) or pipe (600 m³) can't feed even a Mk.1, so use a mod whose belts and pipes keep up, such as [Hyperbelt](https://ficsit.app/mod/Hyperbelt) and [Hyperpipes](https://ficsit.app/mod/Hyperpipes).
 
@@ -41,11 +41,14 @@ Every production machine, extractor and generator in the game, from the Construc
 <img alt="Hyper Power Storage Mk.1 to Mk.6 and the Flux: one battery, then clusters of 3, 5 and 9, holding 1,000 to 25,000 MWh" src="https://raw.githubusercontent.com/josh-tf/hypermachines/main/docs/media/lineup-storage.png" width="860">
 
 - **Power Storage:** holds 1,000 to 25,000 MWh, 10 to 250 times a vanilla battery, and charges at as many MW, so every tier fills in an hour. From Mk.2 it's a cluster of batteries: build it on foundations, and run the power line to the mast with the glowing ring.
+<img alt="The vanilla Mk.3 Blueprint Designer beside the Hyper Blueprint Designer Large, Huge, Giant and Flux, to scale: 6, 8, 12, 16 and 24 foundations a side" src="https://raw.githubusercontent.com/josh-tf/hypermachines/main/docs/media/lineup-designers.png" width="860">
+
+- **Blueprint Designers:** the Hyper Blueprint Designer Large, Huge, Giant and Flux hold 8 × 8 × 8, 12 × 12 × 12, 16 × 16 × 16 and 24 × 24 × 24 foundations, against 6 × 6 × 6 for the vanilla Mk.3. They cost 2, 3, 4 and 6 times the Mk.3. Blueprints saved in them don't load into the smaller vanilla designers, and thousands of parts in one designer slow the server down.
 - **The Flux:** use a placed one and type a rate (MWh for Power Storage). Copy and paste carry it (not on the Sink or Power Storage), and the save keeps it.
 - **Somersloops on Mk.1 to Mk.4:** a full set doubles a production machine's output for four times the power, as in vanilla (not the Packager). The output may then need a faster belt: up to 120,000 a minute from a Mk.4. No Somersloops on Mk.5, Mk.6 or the Flux, and no power shards in any Hypermachine.
 - **Power that scales well:** bigger machines cost less per item. A Hyperminer Flux at 240,000 a minute draws 2,839 MW, against 45,000 MW for the 1,000 Miner Mk.3s it replaces.
 
-Unlocks through the **Hypermachines** research tree in the MAM, one research per tier.
+Unlocks through the **Hypermachines** research tree in the MAM, one research per tier. The Blueprint Designers have their own column there, with no machine tier needed first.
 
 ## How it's different
 
