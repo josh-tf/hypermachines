@@ -6,13 +6,14 @@ ResearchTree_Hypermachines. Names, costs, rates, research text and what each res
 (Hypermachines.cpp).
 """
 import json
+import math
 import sys
 from pathlib import Path
 
 import unreal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from machines import DESIGNERS, MACHINES, TIERS, VANILLA_DESIGNER  # noqa: E402
+from machines import DESIGNERS, MACHINES, TIERS, VANILLA_DESIGNER, designer_frame  # noqa: E402
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 base = "/Game/FactoryGame/Buildable/Factory/"
@@ -51,6 +52,47 @@ def edge(designer):
     return [part.get_editor_property("relative_location").y for part in edge_parts(designer)]
 
 
+# What is seen of a designer isn't sized by mDimensions: the Mk.3's floor, border and cage are parts placed by hand, the outer ones
+# fixed to its corners. So move the corners out and fill the gaps between them.
+subobjects = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+subobject_data = unreal.SubobjectDataBlueprintFunctionLibrary
+
+
+def add_frame(building, tiles, out):
+    handles, moved = subobjects.k2_gather_subobject_data_for_blueprint(building), set()
+    for handle in handles:
+        part = subobject_data.get_object_for_blueprint(subobject_data.get_data(handle), building)
+        name = part.get_name() if part else ""
+        if name in moved:
+            continue
+        if "_BaseCorner_" in name or "_TopCorner_" in name:
+            at = part.get_editor_property("relative_location")
+            part.set_editor_property("relative_location", unreal.Vector(
+                at.x + math.copysign(out, at.x), at.y + math.copysign(out, at.y), at.z + (2 * out if "_TopCorner_" in name else 0)))
+            moved.add(name)
+        elif "_FactoryLegsProxy" in name:
+            scale = part.get_editor_property("relative_scale3d")
+            part.set_editor_property("relative_scale3d", unreal.Vector(scale.x + 2 * out / 100, scale.y + 2 * out / 100, scale.z))
+            moved.add(name)
+    if len(moved) != 9:
+        raise RuntimeError("The vanilla Mk.3 designer's frame has changed: found %s" % sorted(moved))
+    for mesh, at, (pitch, yaw, roll) in designer_frame(tiles, held=2):
+        params = unreal.AddNewSubobjectParams()
+        params.set_editor_property("parent_handle", handles[0])
+        params.set_editor_property("new_class", unreal.StaticMeshComponent)
+        params.set_editor_property("blueprint_context", building)
+        params.set_editor_property("skip_mark_blueprint_modified", True)
+        handle, why = subobjects.add_new_subobject(params)
+        part = subobject_data.get_object_for_blueprint(subobject_data.get_data(handle), building)
+        if not part:
+            raise RuntimeError("Could not add a %s: %s" % (mesh, why))
+        part.set_editor_property("static_mesh", unreal.load_asset(base + "BlueprintDesigner/Mesh/SM_BlueprintDesigner_%s_01" % mesh))
+        part.set_collision_profile_name("BlockAll") # as the vanilla parts
+        part.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+        part.set_editor_property("relative_location", unreal.Vector(*at))
+        part.set_editor_property("relative_rotation", unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw))
+
+
 designer_class = unreal.EditorAssetLibrary.load_blueprint_class(base + "BlueprintDesigner/Build_BlueprintDesigner_Mk3")
 vanilla_designer = unreal.get_default_object(designer_class)
 size, front = vanilla_designer.get_editor_property("mDimensions"), edge(vanilla_designer)
@@ -65,6 +107,7 @@ for name, tiles in DESIGNERS.items():
     for part, y in zip(edge_parts(designer), front):
         where = part.get_editor_property("relative_location")
         part.set_editor_property("relative_location", unreal.Vector(where.x, y - out, where.z))
+    add_frame(building, tiles, out)
     unreal.BlueprintEditorLibrary.compile_blueprint(building)
     if not unreal.EditorAssetLibrary.save_loaded_asset(building, False):
         raise RuntimeError("Could not save " + building.get_name())

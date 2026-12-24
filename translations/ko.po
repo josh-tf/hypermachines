@@ -176,6 +176,11 @@ msgid "Hyperconverter"
 msgstr "Hyperconverter"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerFlux"
+msgid "Hyper Blueprint Designer Flux"
+msgstr "Hyper Blueprint Designer Flux"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,DesignerGiant"
 msgid "Hyper Blueprint Designer Giant"
 msgstr "Hyper Blueprint Designer Giant"

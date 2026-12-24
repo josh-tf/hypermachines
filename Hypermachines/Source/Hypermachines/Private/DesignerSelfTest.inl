@@ -1,7 +1,8 @@
 // The Hyper Blueprint Designers' in-game checks, run instead of SelfTest.inl's when the server starts with -DesignerSelfTest
 // (~/scratch/hypermachines-test/selftest-designers.sh). Test builds only: scripts/self-test.sh. Each designer is built by
-// its hologram, floored on every level, saved, cleared, loaded back and built in the world. It ends with a full Giant; save and
+// its hologram, floored on every level, saved, cleared, loaded back and built in the world. It ends with a full Flux; save and
 // load that, and the next run checks it came back ("SELFTEST designers loaded").
+#include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "FGBlueprintSubsystem.h"
 #include "FGBuildableSubsystem.h"
@@ -60,8 +61,9 @@ struct FHypermachinesDesignerSelfTest
             for (TActorIterator<AFGBuildableBlueprintDesigner> It(World.Get()); It; ++It)
             {
                 Designer = *It;
-                Check(It->GetBlueprintDimensions() == FIntVector(16) && Inside() == 16 * 16 * 16 && It->GetStorageInventory(),
+                Check(It->GetBlueprintDimensions() == FIntVector(Designers().Last().Tiles) && Inside() == FMath::Cube(Designers().Last().Tiles) && It->GetStorageInventory(),
                       FString::Printf(TEXT("loaded save: %s, %s, %d buildings"), *It->GetClass()->GetName(), *It->GetBlueprintDimensions().ToString(), Inside()));
+                Frame(*It, Designers().Last().Tiles, TEXT("loaded save"));
                 UE_LOG(LogHypermachines, Display, TEXT("SELFTEST designers loaded, %d passed, %d failed"), Passes, Failures);
                 World->GetTimerManager().ClearTimer(Timer);
                 return;
@@ -72,7 +74,7 @@ struct FHypermachinesDesignerSelfTest
         const int32 Index = (Now - 1) / PerSize;
         if (Index >= Designers().Num())
         {
-            Measure(TEXT("with a full Giant, settled"));
+            Measure(TEXT("with a full Flux, settled"));
             UE_LOG(LogHypermachines, Display, TEXT("SELFTEST designers done, %d passed, %d failed"), Passes, Failures);
             World->GetTimerManager().ClearTimer(Timer);
             return;
@@ -121,6 +123,7 @@ struct FHypermachinesDesignerSelfTest
             const FTransform Away(FVector(-40000. - Index * 10000., 0., 50000.));
             auto *Small = CastChecked<AFGBuildableBlueprintDesigner>(AFGBuildableSubsystem::Get(World.Get())->BeginSpawnBuildable(Vanilla, Away));
             Small->FinishSpawning(Away);
+            Frame(Small, 6, TEXT("vanilla Mk.3")); // the same check on the game's own
             const EBlueprintDesignerLoadResult Refused = Small->LoadBlueprintIntoDesigner(Saved, Controller.Get());
             Check(Refused == EBlueprintDesignerLoadResult::BDLR_IncorrectDimensions, FString::Printf(TEXT("%s: the vanilla Mk.3 refuses it, result %d"), Size.Asset, int32(Refused)));
             Small->Destroy();
@@ -140,7 +143,7 @@ struct FHypermachinesDesignerSelfTest
                 Designer->Destroy();
             }
             else
-                Measure(TEXT("with a full Giant and its save, load and placing"));
+                Measure(TEXT("with a full Flux and its save, load and placing"));
             break;
         }
         }
@@ -155,6 +158,8 @@ struct FHypermachinesDesignerSelfTest
         Controller = World->SpawnActor<AFGPlayerController>(World->GetAuthGameMode()->PlayerControllerClass, Always);
         Controller->Possess(Character);
         World->GetGameState<AFGGameState>()->SetCheatNoCost(true);
+        const IConsoleVariable *Limit = IConsoleManager::Get().FindConsoleVariable(TEXT("net.MaxConstructedPartialBunchSizeBytes"));
+        Check(Limit && Limit->GetInt() >= 128 * 1024, FString::Printf(TEXT("network updates of up to %d bytes allowed"), Limit ? Limit->GetInt() : 0));
         for (const FDesigner &Size : Designers())
         {
             UClass *Research = LoadResearch(Size);
@@ -196,6 +201,49 @@ struct FHypermachinesDesignerSelfTest
         const double Terminal = -Where.InverseTransformPosition(Designer->mTerminalMesh->GetComponentLocation()).Y - Half;
         Check(FMath::Abs(Out - 307.4) < 5 && FMath::Abs(Terminal - 346.5) < 5,
               FString::Printf(TEXT("%s: storage %.0f and terminal %.0f outside the front edge (vanilla: 307, 347)"), Size.Asset, Out, Terminal));
+        Frame(Designer.Get(), Size.Tiles, Size.Asset);
+    }
+
+    // What is seen and walked on, which mDimensions doesn't size: every floor, border and cage part once, out to the edges, and a
+    // floor under a player on every tile.
+    static void Frame(const AFGBuildableBlueprintDesigner *Of, int32 Tiles, const FString &Name)
+    {
+        const FTransform Where = Of->GetActorTransform();
+        TMap<FString, TSet<FIntVector>> Parts;
+        FBox Bounds(ForceInit);
+        TInlineComponentArray<UStaticMeshComponent *> Meshes(Of);
+        for (const UStaticMeshComponent *Mesh : Meshes)
+        {
+            const FString Kind = GetNameSafe(Mesh->GetStaticMesh());
+            if (!Kind.StartsWith(TEXT("SM_BlueprintDesigner_")) || Kind.Contains(TEXT("Legs")))
+                continue;
+            const FBox Box = Mesh->GetStaticMesh()->GetBoundingBox().TransformBy(Mesh->GetComponentTransform().GetRelativeTransform(Where));
+            Parts.FindOrAdd(Kind).Add(FIntVector(FMath::RoundToInt(Box.GetCenter().X), FMath::RoundToInt(Box.GetCenter().Y), FMath::RoundToInt(Box.GetCenter().Z)));
+            if (Kind.Contains(TEXT("Beam")) || Kind.Contains(TEXT("TopCorner")))
+                Bounds += Box;
+        }
+        const auto Count = [&](const TCHAR *Kind) { return Parts.FindRef(FString::Printf(TEXT("SM_BlueprintDesigner_%s_01"), Kind)).Num(); };
+        const int32 In = Tiles - 2;
+        const double Edge = Tiles * 400. + 55, Top = Tiles * 800. + 104;
+        Check(Count(TEXT("BaseCenter")) == In * In && Count(TEXT("BaseBetween")) == 4 * In && Count(TEXT("BaseCorner")) == 4 && Count(TEXT("TopCorner")) == 4 &&
+                  Count(TEXT("Beam")) == 8 * In && Bounds.Max.Equals(FVector(Edge, Edge, Top), 10) && FMath::IsNearlyEqual(Bounds.Min.X, -Edge, 10) &&
+                  FMath::IsNearlyEqual(Bounds.Min.Y, -Edge, 10),
+              FString::Printf(TEXT("%s: frame of %d floor, %d border and %d cage parts, cage to %s"), *Name, Count(TEXT("BaseCenter")),
+                              Count(TEXT("BaseBetween")) + Count(TEXT("BaseCorner")), Count(TEXT("Beam")) + Count(TEXT("TopCorner")), *Bounds.Max.ToCompactString()));
+        // Past what stands in it: after a load its foundations' collision is the instance manager's, not theirs.
+        FCollisionQueryParams Past;
+        int32 Floored = 0;
+        for (int32 Y = 0; Y < Tiles; ++Y)
+            for (int32 X = 0; X < Tiles; ++X)
+            {
+                const FVector Tile((X + .5) * 800 - Tiles * 400, (Y + .5) * 800 - Tiles * 400, 0);
+                FHitResult Hit;
+                while (Of->GetWorld()->LineTraceSingleByChannel(Hit, Where.TransformPosition(Tile + FVector(0, 0, 300)), Where.TransformPosition(Tile), ECC_Pawn, Past) &&
+                       Hit.GetActor() && Hit.GetActor() != Of)
+                    Past.AddIgnoredActor(Hit.GetActor());
+                Floored += Hit.GetActor() == Of && FMath::IsNearlyEqual(Where.InverseTransformPosition(Hit.ImpactPoint).Z, 100, 5);
+            }
+        Check(Floored == Tiles * Tiles, FString::Printf(TEXT("%s: a player can stand on %d of its %d tiles"), *Name, Floored, Tiles * Tiles));
     }
 
     // A whole floor of foundations on every level.

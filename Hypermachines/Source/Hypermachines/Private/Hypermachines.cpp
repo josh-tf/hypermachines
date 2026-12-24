@@ -1,6 +1,6 @@
 // Hypermachines: vanilla machines (the Machines() table) in six tiers to match Hyperbelt's, and a Flux of each that runs at a typed
 // rate up to 240,000 a minute. Each tier is a MAM research in the Hypermachines tree, unlocking that tier of every machine.
-// Beside them, three Blueprint Designers bigger than the vanilla Mk.3 (Designers), each with a research of its own.
+// Beside them, four Blueprint Designers bigger than the vanilla Mk.3 (Designers), each with a research of its own.
 //
 // The game finishes at most one production cycle per machine per factory step (about 3,600 a minute on a 30 Hz server). Miners
 // already finish several, so a Hyperminer just gets more items per cycle and a shorter cycle. A manufacturer (Hypersmelter and the rest)
@@ -50,6 +50,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/ScopeRWLock.h"
 #include "Modules/ModuleManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "Patching/NativeHookManager.h"
 #include "Styling/CoreStyle.h"
@@ -1553,13 +1554,20 @@ const TArray<FDesigner> &Designers()
 {
     static const TArray<FDesigner> All = {{TEXT("HyperblueprintDesignerLarge"), 8, 2, NSLOCTEXT("Hypermachines", "DesignerLarge", "Hyper Blueprint Designer Large")},
                                           {TEXT("HyperblueprintDesignerHuge"), 12, 3, NSLOCTEXT("Hypermachines", "DesignerHuge", "Hyper Blueprint Designer Huge")},
-                                          {TEXT("HyperblueprintDesignerGiant"), 16, 4, NSLOCTEXT("Hypermachines", "DesignerGiant", "Hyper Blueprint Designer Giant")}};
+                                          {TEXT("HyperblueprintDesignerGiant"), 16, 4, NSLOCTEXT("Hypermachines", "DesignerGiant", "Hyper Blueprint Designer Giant")},
+                                          {TEXT("HyperblueprintDesignerFlux"), 24, 6, NSLOCTEXT("Hypermachines", "DesignerFlux", "Hyper Blueprint Designer Flux")}};
     return All;
 }
 UClass *LoadResearch(const FDesigner &Designer) { return Load(FString(TEXT("Research_")) + Designer.Asset); }
 
 void SetUpDesigners()
 {
+    // A joining player gets the list of what is in a designer in one bunch, and the engine drops one over 64 KB. At about 5 bytes
+    // a building a full Flux (13,824) is over that. Both ends check it, and both have the mod.
+    constexpr int32 Room = 128 * 1024;
+    IConsoleVariable *Limit = IConsoleManager::Get().FindConsoleVariable(TEXT("net.MaxConstructedPartialBunchSizeBytes"));
+    if (Limit && Limit->GetInt() < Room)
+        Limit->Set(Room);
     UClass *Vanilla = LoadClass<UObject>(nullptr, *FString::Printf(TEXT("%sBlueprintDesigner/Desc_BlueprintDesigner_MK3.Desc_BlueprintDesigner_MK3_C"), VanillaFactory));
     for (const FDesigner &Designer : Designers())
     {

@@ -155,8 +155,27 @@ MACHINES = {
 
 
 # The Hyper Blueprint Designers: foundations a side (Designers in Hypermachines.cpp has the same), and the vanilla Mk.3's.
-DESIGNERS = {"HyperblueprintDesignerLarge": 8, "HyperblueprintDesignerHuge": 12, "HyperblueprintDesignerGiant": 16}
+DESIGNERS = {"HyperblueprintDesignerLarge": 8, "HyperblueprintDesignerHuge": 12, "HyperblueprintDesignerGiant": 16,
+             "HyperblueprintDesignerFlux": 24}
 VANILLA_DESIGNER = 6
+
+
+def designer_frame(tiles, held=0):
+    """The parts a designer is seen and walked on by (floor, border, cage), as (mesh SM_BlueprintDesigner_<name>_01, Unreal
+    location, (pitch, yaw, roll)). held: leave out the corners and what the Mk.3 has fixed to them, this many tiles each way
+    (2; its posts hang twice that from the top), for a child whose corners were moved out."""
+    half, top = tiles * 400, 100 + 800 * (tiles - 1)
+    inner, free = range(1, tiles - 1), range(1 + held, tiles - 1 - held)
+    middle = [(i + .5) * 800 - half for i in range(tiles)]
+    parts = [("BaseCenter", (middle[i], middle[j], 0), (0, 0, 0)) for i in inner for j in inner if i in free or j in free]
+    side = [("BaseBetween", (middle[i], half - 800, 0), (0, 0, 0)) for i in free]
+    side += [("Beam", (middle[i], half + 25, top + 775), (90, 180, 180)) for i in free]
+    side += [("Beam", (half + 25, half + 25, 500 + 800 * i), (0, 0, 0)) for i in range(1, tiles - 1 - 2 * held)]
+    if not held:
+        side += [("BaseCorner", (half - 800, half - 800, 0), (0, 0, 0)), ("TopCorner", (half - 800, half - 800, top), (0, 0, 0))]
+    for yaw, cos, sin in ((0, 1, 0), (90, 0, 1), (180, -1, 0), (-90, 0, -1)):
+        parts += [(mesh, (x * cos - y * sin, x * sin + y * cos, z), (turn[0], turn[1] + yaw, turn[2])) for mesh, (x, y, z), turn in side]
+    return parts
 
 
 def assets():
