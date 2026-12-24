@@ -436,7 +436,7 @@ struct FHypermachinesSelfTest
         if (Tree)
             for (const UFGResearchTreeNode *Node : UFGResearchTree::GetNodes(Tree))
                 InTree.Add(Node ? Node->GetNodeSchematic().Get() : nullptr);
-        Check(Tree && Trees.Contains(Tree) && InTree.Num() == Tiers + 1, FString::Printf(TEXT("the MAM has our tree, with %d researches"), InTree.Num()));
+        Check(Tree && Trees.Contains(Tree) && InTree.Num() == Tiers + 1 + Designers().Num(), FString::Printf(TEXT("the MAM has our tree, with %d researches"), InTree.Num()));
         AFGSchematicManager *Schematics = AFGSchematicManager::Get(World);
         AFGRecipeManager *Recipes = AFGRecipeManager::Get(World);
         const bool bLegacy = Schematics->IsSchematicPurchased(UHypermachinesSchematic::StaticClass());

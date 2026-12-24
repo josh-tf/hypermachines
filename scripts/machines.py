@@ -154,9 +154,15 @@ MACHINES = {
 }
 
 
+# The Hyper Blueprint Designers: foundations a side (Designers in Hypermachines.cpp has the same), and the vanilla Mk.3's.
+DESIGNERS = {"HyperblueprintDesignerLarge": 8, "HyperblueprintDesignerHuge": 12, "HyperblueprintDesignerGiant": 16}
+VANILLA_DESIGNER = 6
+
+
 def assets():
     """Every generated building asset's name, as build.sh checks them."""
-    return ["%s_%s%s" % (kind, name, tier) for kind in ("Build", "Desc", "Recipe") for name in MACHINES for tier in TIERS]
+    return ["%s_%s%s" % (kind, name, tier) for kind in ("Build", "Desc", "Recipe") for name in MACHINES for tier in TIERS] + \
+        ["%s_%s" % (kind, name) for kind in ("Build", "Desc", "Recipe", "Research") for name in DESIGNERS]
 
 
 if __name__ == "__main__":

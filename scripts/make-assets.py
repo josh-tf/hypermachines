@@ -12,7 +12,7 @@ from pathlib import Path
 import unreal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from machines import MACHINES, TIERS  # noqa: E402
+from machines import DESIGNERS, MACHINES, TIERS, VANILLA_DESIGNER  # noqa: E402
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 base = "/Game/FactoryGame/Buildable/Factory/"
@@ -38,17 +38,58 @@ for name, machine in MACHINES.items():
         blueprint("Build_" + name + tier, parent_class)
         blueprint("Desc_" + name + tier, unreal.load_class(None, "/Script/Hypermachines.HypermachinesDescriptor"))
         blueprint("Recipe_" + name + tier, unreal.load_class(None, "/Script/Hypermachines.HypermachinesRecipe"))
+
+# The Blueprint Designers: the vanilla Mk.3 with another size, and what stands outside its front (-Y) edge moved to the new one.
+TILE = 800
+
+
+def edge_parts(designer):
+    return [designer.get_editor_property(name) for name in ("mTerminalMesh", "mStorageLocation", "mRefundLocationComponent")]
+
+
+def edge(designer):
+    return [part.get_editor_property("relative_location").y for part in edge_parts(designer)]
+
+
+designer_class = unreal.EditorAssetLibrary.load_blueprint_class(base + "BlueprintDesigner/Build_BlueprintDesigner_Mk3")
+vanilla_designer = unreal.get_default_object(designer_class)
+size, front = vanilla_designer.get_editor_property("mDimensions"), edge(vanilla_designer)
+if (size.x, size.y, size.z) != (VANILLA_DESIGNER,) * 3:
+    raise RuntimeError("The vanilla Mk.3 designer is now %s: check the sizes here" % size)
+for name, tiles in DESIGNERS.items():
+    building = blueprint("Build_" + name, designer_class)
+    designer = unreal.get_default_object(building.generated_class())
+    designer.set_editor_property("mDimensions", unreal.IntVector(tiles, tiles, tiles))
+    half, out = tiles * TILE / 2, (tiles - VANILLA_DESIGNER) * TILE / 2
+    designer.get_editor_property("mCollisionComponent").set_editor_property("box_extent", unreal.Vector(half, half, 50))
+    for part, y in zip(edge_parts(designer), front):
+        where = part.get_editor_property("relative_location")
+        part.set_editor_property("relative_location", unreal.Vector(where.x, y - out, where.z))
+    unreal.BlueprintEditorLibrary.compile_blueprint(building)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(building, False):
+        raise RuntimeError("Could not save " + building.get_name())
+    designer = unreal.get_default_object(building.generated_class())
+    kept = designer.get_editor_property("mDimensions")
+    if (kept.x, kept.y, kept.z) != (tiles,) * 3 or designer.get_editor_property("mCollisionComponent").get_editor_property("box_extent").x != half:
+        raise RuntimeError("Build_%s did not keep its size: %s" % (name, kept))
+    if any(abs(got - (y - out)) > 1 for got, y in zip(edge(designer), front)):
+        raise RuntimeError("Build_%s's terminal and storage are not at its edge: %s" % (name, edge(designer)))
+    blueprint("Desc_" + name, unreal.load_class(None, "/Script/Hypermachines.HypermachinesDescriptor"))
+    blueprint("Recipe_" + name, unreal.load_class(None, "/Script/Hypermachines.HypermachinesRecipe"))
+    blueprint("Research_" + name, unreal.load_class(None, "/Script/Hypermachines.HypermachinesResearch"))
+if edge(vanilla_designer) != front:
+    raise RuntimeError("The vanilla Mk.3 designer's own parts were moved")
 for tier in TIERS:
     blueprint("Research_Hypermachines" + tier, unreal.load_class(None, "/Script/Hypermachines.HypermachinesResearch"))
 
-# The MAM research tree: one column, Mk.1 at the top, each leading to the next. The node data is a Blueprint struct,
-# so it is filled in from text with the game's own field names (as Hyperpipes' make-assets.py). Its text and icon are set
-# at runtime.
+# The MAM research tree: a column of tiers, Mk.1 at the top, and one of designers, each leading to the next. The node
+# data is a Blueprint struct, so it is filled in from text with the game's own field names (as Hyperpipes' make-assets.py). Its
+# text and icon are set at runtime.
 X, Y = "X_2_3FF107F84D30EB52DD50898C7D2CAD67", "Y_4_F18C5B824136D7759146338CAA496F0A"
 
 
-def coordinate(row):
-    return "(%s=3,%s=%d)" % (X, Y, row)
+def coordinate(column, row):
+    return "(%s=%d,%s=%d)" % (X, column, Y, row)
 
 
 tree = blueprint("ResearchTree_Hypermachines", unreal.FGResearchTree)
@@ -56,28 +97,29 @@ tree_class = tree.generated_class()
 tree_defaults = unreal.get_default_object(tree_class)
 node_class = unreal.EditorAssetLibrary.load_blueprint_class("/Game/FactoryGame/Schematics/Research/BPD_ResearchTreeNode")
 nodes = []
-for row, tier in enumerate(TIERS):
-    research = "Research_Hypermachines" + tier
-    data = ["Schematic_27_3663A42446FDB4387D0C81AFC23E225B=\"/Script/Engine.BlueprintGeneratedClass'/Hypermachines/%s.%s_C'\"" % (research, research),
-            "Coordinates_23_5A3DE6C040C7026EDEA49E9CE8612292=" + coordinate(row)]
-    if row > 0:
-        data.append("Parents_20_7A099B96409362536B743BA1CC77C234=(%s)" % coordinate(row - 1))
-    if row < len(TIERS) - 1:
-        data.append("ChildrenAndRoads_34_758C9E0D4F09DAF4BBAD309358952A0A=((%s, (Points_10_9533B9104470D8E053E7ACA5C4C9F865=(%s))))"
-                    % (coordinate(row + 1), coordinate(row + 1)))
-    node = unreal.new_object(node_class, outer=tree_defaults, name="HypermachinesNode" + tier)
-    struct = node.get_editor_property("mNodeDataStruct")
-    struct.import_text("(" + ",".join(data) + ")")
-    node.set_editor_property("mNodeDataStruct", struct)
-    if research not in node.get_editor_property("mNodeDataStruct").export_text():
-        raise RuntimeError("Research node %s did not take its data" % tier)
-    nodes.append(node)
+COLUMNS = {3: ["Research_Hypermachines" + tier for tier in TIERS], 5: ["Research_" + name for name in DESIGNERS]}
+for column, researches in COLUMNS.items():
+    for row, research in enumerate(researches):
+        data = ["Schematic_27_3663A42446FDB4387D0C81AFC23E225B=\"/Script/Engine.BlueprintGeneratedClass'/Hypermachines/%s.%s_C'\"" % (research, research),
+                "Coordinates_23_5A3DE6C040C7026EDEA49E9CE8612292=" + coordinate(column, row)]
+        if row > 0:
+            data.append("Parents_20_7A099B96409362536B743BA1CC77C234=(%s)" % coordinate(column, row - 1))
+        if row < len(researches) - 1:
+            data.append("ChildrenAndRoads_34_758C9E0D4F09DAF4BBAD309358952A0A=((%s, (Points_10_9533B9104470D8E053E7ACA5C4C9F865=(%s))))"
+                        % (coordinate(column, row + 1), coordinate(column, row + 1)))
+        node = unreal.new_object(node_class, outer=tree_defaults, name=research.replace("Research_", "Node_"))
+        struct = node.get_editor_property("mNodeDataStruct")
+        struct.import_text("(" + ",".join(data) + ")")
+        node.set_editor_property("mNodeDataStruct", struct)
+        if research not in node.get_editor_property("mNodeDataStruct").export_text():
+            raise RuntimeError("Research node %s did not take its data" % research)
+        nodes.append(node)
 unreal.FGResearchTree.set_nodes(tree_class, nodes)
 unreal.BlueprintEditorLibrary.compile_blueprint(tree)
 # set_nodes doesn't mark the asset dirty, and blueprint() saved it already: save regardless, or the nodes are lost.
 if not unreal.EditorAssetLibrary.save_loaded_asset(tree, only_if_is_dirty=False):
     raise RuntimeError("Could not save the research tree")
-if len(unreal.FGResearchTree.get_nodes(tree.generated_class())) != len(TIERS):
+if len(unreal.FGResearchTree.get_nodes(tree.generated_class())) != len(nodes):
     raise RuntimeError("The research tree lost its nodes")
 
 # Models. Ours are drawn beside the game's own mesh (as Hyperdepot's make-assets.py).
@@ -315,13 +357,12 @@ def ui_icon(name):
     return save(icon)
 
 
-for name in MACHINES:
-    for tier in TIERS:
-        descriptor = unreal.EditorAssetLibrary.load_asset("/Hypermachines/Desc_" + name + tier)
-        for size, field in ((256, "mSmallIcon"), (512, "mPersistentBigIcon")):
-            unreal.get_default_object(descriptor.generated_class()).set_editor_property(field, ui_icon("%s%s_%d" % (name, tier, size)))
-        unreal.BlueprintEditorLibrary.compile_blueprint(descriptor)
-        save(descriptor)
-        if unreal.get_default_object(descriptor.generated_class()).get_editor_property("mSmallIcon") is None:
-            raise RuntimeError("Desc_%s%s did not keep its icon" % (name, tier))
+for name in [machine + tier for machine in MACHINES for tier in TIERS] + list(DESIGNERS):
+    descriptor = unreal.EditorAssetLibrary.load_asset("/Hypermachines/Desc_" + name)
+    for size, field in ((256, "mSmallIcon"), (512, "mPersistentBigIcon")):
+        unreal.get_default_object(descriptor.generated_class()).set_editor_property(field, ui_icon("%s_%d" % (name, size)))
+    unreal.BlueprintEditorLibrary.compile_blueprint(descriptor)
+    save(descriptor)
+    if unreal.get_default_object(descriptor.generated_class()).get_editor_property("mSmallIcon") is None:
+        raise RuntimeError("Desc_%s did not keep its icon" % name)
 unreal.log("Hypermachines: classes, research tree, models and icons created")

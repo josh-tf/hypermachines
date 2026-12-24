@@ -1,11 +1,13 @@
 // Hypermachines: vanilla machines (the Machines() table) in six tiers to match Hyperbelt's, and a Flux of each that runs at a typed
 // rate up to 240,000 a minute. Each tier is a MAM research in the Hypermachines tree, unlocking that tier of every machine.
+// Beside them, three Blueprint Designers bigger than the vanilla Mk.3 (Designers), each with a research of its own.
 //
 // The game finishes at most one production cycle per machine per factory step (about 3,600 a minute on a 30 Hz server). Miners
 // already finish several, so a Hyperminer just gets more items per cycle and a shorter cycle. A manufacturer (Hypersmelter and the rest)
 // instead runs in batches: every cycle due in a step is done in one go, with slots far over the stack size (research/findings.md).
 #include "Hypermachines.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Buildables/FGBuildableBlueprintDesigner.h"
 #include "Buildables/FGBuildableFrackingActivator.h"
 #include "Buildables/FGBuildableFrackingExtractor.h"
 #include "Buildables/FGBuildableGeneratorGeoThermal.h"
@@ -1538,6 +1540,64 @@ FText Describe(const FKind &Kind)
     return FText::GetEmpty();
 }
 
+// The Hyper Blueprint Designers: children of the vanilla Mk.3 with their own size (scripts/make-assets.py sets it and moves the
+// terminal and storage to the new edge). Saving, loading and building blueprints is all the game's own code.
+struct FDesigner
+{
+    const TCHAR *Asset;
+    int32 Tiles; // foundations a side; machines.py has the same
+    int32 Cost;  // times the vanilla Mk.3's
+    FText Name;
+};
+const TArray<FDesigner> &Designers()
+{
+    static const TArray<FDesigner> All = {{TEXT("HyperblueprintDesignerLarge"), 8, 2, NSLOCTEXT("Hypermachines", "DesignerLarge", "Hyper Blueprint Designer Large")},
+                                          {TEXT("HyperblueprintDesignerHuge"), 12, 3, NSLOCTEXT("Hypermachines", "DesignerHuge", "Hyper Blueprint Designer Huge")},
+                                          {TEXT("HyperblueprintDesignerGiant"), 16, 4, NSLOCTEXT("Hypermachines", "DesignerGiant", "Hyper Blueprint Designer Giant")}};
+    return All;
+}
+UClass *LoadResearch(const FDesigner &Designer) { return Load(FString(TEXT("Research_")) + Designer.Asset); }
+
+void SetUpDesigners()
+{
+    UClass *Vanilla = LoadClass<UObject>(nullptr, *FString::Printf(TEXT("%sBlueprintDesigner/Desc_BlueprintDesigner_MK3.Desc_BlueprintDesigner_MK3_C"), VanillaFactory));
+    for (const FDesigner &Designer : Designers())
+    {
+        const FString Asset = Designer.Asset;
+        UClass *Buildable = Load(TEXT("Build_") + Asset), *Descriptor = Load(TEXT("Desc_") + Asset), *Recipe = Load(TEXT("Recipe_") + Asset), *Node = LoadResearch(Designer);
+        if (!Buildable || !Descriptor || !Recipe || !Node)
+        {
+            UE_LOG(LogHypermachines, Error, TEXT("Could not load %s; it will not be buildable"), *Asset);
+            continue;
+        }
+        for (UClass *Class : {Buildable, Descriptor, Recipe, Node}) // kept loaded, as the machines
+            Class->AddToRoot();
+        const FText Info = FText::Format(NSLOCTEXT("Hypermachines", "DesignerInfo", "A Blueprint Designer with room for {0} x {0} x {0} foundations ({1} m a side)."),
+                                         FText::AsNumber(Designer.Tiles), FText::AsNumber(Designer.Tiles * 8));
+        UObject *Defaults = Buildable->GetDefaultObject();
+        SetText(Defaults, TEXT("mDisplayName"), Designer.Name);
+        SetText(Defaults, TEXT("mDescription"), Info);
+        // The build effect is named in sparse data private to the vanilla package, so our cooked child lost it (as Hyperpipes' GiveBuildEffect).
+        if (const FProperty *Sparse = AFGBuildable::StaticClass()->FindPropertyByName(TEXT("mBuildableSparseDataCDO")))
+            if (!CastChecked<AFGBuildable>(Defaults)->GetBuildableSparseData())
+                Sparse->CopyCompleteValue_InContainer(Defaults, Buildable->GetSuperClass()->GetDefaultObject());
+        Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->Setup(Buildable, Vanilla, Designer.Name, Info, .01f * Designer.Cost);
+        const auto Times = [&](std::initializer_list<TPair<const TCHAR *, int32>> List) {
+            TArray<FItemAmount> Cost = Items(List);
+            for (FItemAmount &Item : Cost)
+                Item.Amount *= Designer.Cost;
+            return Cost;
+        };
+        // Multiples of the vanilla Mk.3's own cost.
+        Recipe->GetDefaultObject<UHypermachinesRecipe>()->Setup(
+            Descriptor, Times({{TEXT("TemporalProcessor"), 10}, {TEXT("ModularFrameFused"), 20}, {TEXT("TimeCrystal"), 50}, {TEXT("FicsiteMesh"), 100}}));
+        Node->GetDefaultObject<UHypermachinesResearch>()->Setup(
+            Designer.Name, Info, Times({{TEXT("TemporalProcessor"), 5}, {TEXT("ModularFrameFused"), 10}, {TEXT("TimeCrystal"), 25}}),
+            LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Hypermachines/Icons/T_%s_512.T_%s_512"), *Asset, *Asset)));
+        CastChecked<UHypermachinesUnlock>(UFGSchematic::GetUnlocks(Node)[0])->Add(Recipe);
+    }
+}
+
 // Names, descriptions, costs and the unlock onto the generated classes (scripts/make-assets.py).
 void SetUp()
 {
@@ -1736,6 +1796,7 @@ void UHypermachinesGameInstanceModule::DispatchLifecycleEvent(ELifecyclePhase Ph
     if (Phase != ELifecyclePhase::INITIALIZATION)
         return;
     SetUp();
+    SetUpDesigners();
     FHypermachinesHooks::Install();
 }
 
@@ -1774,6 +1835,9 @@ void UHypermachinesWorldModule::DispatchLifecycleEvent(ELifecyclePhase Phase)
         for (int32 Tier = 0; Tier <= Tiers; ++Tier)
             if (UClass *Node = LoadResearch(Tier))
                 mSchematics.AddUnique(Node);
+        for (const FDesigner &Designer : Designers())
+            if (UClass *Node = LoadResearch(Designer))
+                mSchematics.AddUnique(Node);
     }
     Super::DispatchLifecycleEvent(Phase);
 }
@@ -1810,6 +1874,7 @@ double ParseRate(const FString &Typed)
 
 #if HYPERMACHINES_SELFTEST
 #include "SelfTest.inl"
+#include "DesignerSelfTest.inl"
 #endif
 
 AHypermachinesSubsystem::AHypermachinesSubsystem()
@@ -1832,7 +1897,9 @@ void AHypermachinesSubsystem::BeginPlay()
         Unlock();
 #if HYPERMACHINES_SELFTEST
     static FTimerHandle TestTimer;
-    if (HasAuthority())
+    if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("DesignerSelfTest"))) // instead of the machines' checks
+        FHypermachinesDesignerSelfTest::Start(GetWorld());
+    else if (HasAuthority())
         GetWorldTimerManager().SetTimer(TestTimer, FTimerDelegate::CreateWeakLambda(this, [this] { FHypermachinesSelfTest::Run(this); }), 20.f, false);
 #endif
 }

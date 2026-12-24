@@ -68,6 +68,18 @@ From Mk.2 it is a cluster of batteries, one on each foundation (3 in a row at Mk
 - **Build it on foundations.** Only the middle battery has legs, so on uneven ground the others float or sink.
 - **One mast takes the power line:** the one with a glowing ring under its connector. At Mk.1 and Mk.2 it is the middle battery's, as vanilla. From Mk.3 the middle one is boxed in, so it is the mast of the next battery out on the side the masts face. The other masts look the same but take no wire.
 
+### Blueprint Designers
+
+Three Blueprint Designers bigger than the vanilla Mk.3, which is 6 × 6 × 6 foundations:
+
+| Designer | Foundations | Metres a side | Cost |
+| --- | --- | --- | --- |
+| **Hyper Blueprint Designer Large** | 8 × 8 × 8 | 64 | 2 × the Mk.3 |
+| **Hyper Blueprint Designer Huge** | 12 × 12 × 12 | 96 | 3 × the Mk.3 |
+| **Hyper Blueprint Designer Giant** | 16 × 16 × 16 | 128 | 4 × the Mk.3 |
+
+They work as the vanilla ones do. A blueprint saved in one of these does not load into the smaller vanilla designers. Each has its own research in the Hypermachines tree, one after the other, with no machine tier needed first.
+
 ### Power draw
 
 A machine's draw grows more slowly than its rate (rate to the power 0.6), so bigger machines cost less per item. A Hyperconstructor draws 55 MW at Mk.1 and 580 MW at Mk.6. A Hyperminer Flux at 240,000 a minute draws 2,839 MW, against 45,000 MW for the 1,000 Miner Mk.3s it replaces.

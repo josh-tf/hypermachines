@@ -176,6 +176,26 @@ msgid "Hyperconverter"
 msgstr "Hyperconverter"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerGiant"
+msgid "Hyper Blueprint Designer Giant"
+msgstr "Hyper Blueprint Designer Giant"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerHuge"
+msgid "Hyper Blueprint Designer Huge"
+msgstr "Hyper Blueprint Designer Huge"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerInfo"
+msgid "A Blueprint Designer with room for {0} x {0} x {0} foundations ({1} m a side)."
+msgstr "Um Criador de Projetos com espaço para {0} x {0} x {0} fundações ({1} m de lado)."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerLarge"
+msgid "Hyper Blueprint Designer Large"
+msgstr "Hyper Blueprint Designer Large"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,FluidManufacturerFluxInfo"
 msgid "Runs its recipe so that its busiest input or output moves the rate you type, up to {0} a minute on a belt or {1} m³ on a pipe. Use it to set the rate."
 msgstr "Executa sua receita de modo que a entrada ou saída mais carregada mova a taxa que você digitar, até {0} por minuto em uma esteira ou {1} m³ em um cano. Interaja com ela depois de construída para definir a taxa."

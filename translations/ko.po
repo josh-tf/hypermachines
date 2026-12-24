@@ -176,6 +176,26 @@ msgid "Hyperconverter"
 msgstr "Hyperconverter"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerGiant"
+msgid "Hyper Blueprint Designer Giant"
+msgstr "Hyper Blueprint Designer Giant"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerHuge"
+msgid "Hyper Blueprint Designer Huge"
+msgstr "Hyper Blueprint Designer Huge"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerInfo"
+msgid "A Blueprint Designer with room for {0} x {0} x {0} foundations ({1} m a side)."
+msgstr "토대 {0} x {0} x {0}개가 들어가는 청사진 설계소입니다(한 변 {1}m)."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,DesignerLarge"
+msgid "Hyper Blueprint Designer Large"
+msgstr "Hyper Blueprint Designer Large"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,FluidManufacturerFluxInfo"
 msgid "Runs its recipe so that its busiest input or output moves the rate you type, up to {0} a minute on a belt or {1} m³ on a pipe. Use it to set the rate."
 msgstr "가장 붐비는 입구 또는 출구가 입력한 속도(벨트에서 분당 최대 {0}개, 파이프에서 분당 최대 {1} m³)로 움직이도록 레시피를 실행합니다. 설치한 뒤 사용하면 속도를 설정할 수 있습니다."
