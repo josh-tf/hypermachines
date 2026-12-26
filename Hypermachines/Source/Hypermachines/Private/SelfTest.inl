@@ -8,6 +8,8 @@
 #include "Algo/AllOf.h"
 #include "Buildables/FGBuildableConveyorBelt.h"
 #include "Buildables/FGBuildablePipeline.h"
+#include "Buildables/FGBuildableWire.h"
+#include "FGConstructDisqualifier.h"
 #include "Containers/Ticker.h"
 #include "FGBlueprintSubsystem.h"
 #include "FGDismantleInterface.h"
@@ -660,6 +662,253 @@ struct FHypermachinesSelfTest
         }
     }
 
+    /** Machine built over Old as the build gun does it: the real hologram aimed at Old, then the same steps in the same order. Refund: what
+     * the player gets back. */
+    static AFGBuildableFactory *BuildOver(AFGCharacterPlayer *By, AFGBuildableFactory *Old, const FString &Asset, TArray<FInventoryStack> *Refund = nullptr)
+    {
+        UClass *Recipe = Load(TEXT("Recipe_") + Asset);
+        const FString Was = GetNameSafe(Old);
+        AFGHologram *H = Recipe && Old ? AFGHologram::SpawnHologramFromRecipe(Recipe, By, Old->GetActorLocation(), By) : nullptr;
+        if (!H)
+        {
+            Check(false, FString::Printf(TEXT("%s over %s: no hologram"), *Asset, *Was));
+            return nullptr;
+        }
+        const FHitResult Hit(Old, Old->FindComponentByClass<UPrimitiveComponent>(), Old->GetActorLocation() + FVector(0, 0, 100), FVector::UpVector);
+        H->UpdateHologramPlacement(Hit);
+        H->ValidatePlacementAndCost(By->GetInventory());
+        TArray<TSubclassOf<UFGConstructDisqualifier>> Against;
+        H->GetConstructDisqualifiers(Against);
+        FString Why;
+        for (const TSubclassOf<UFGConstructDisqualifier> &D : Against)
+            if (!D->GetName().Contains(TEXT("Unaffordable")) && !D->GetName().Contains(TEXT("Initializing"))) // the test player carries nothing, and the hologram is a frame old
+                Why += TEXT(" ") + D->GetName();
+        const bool bAimed = H->GetUpgradedActor() == Old;
+        if (!bAimed || !Why.IsEmpty())
+            Check(false, FString::Printf(TEXT("%s (%s) over %s: takes it %d, against it:%s"), *Asset, *H->GetClass()->GetName(), *Was, bAimed, *Why));
+        AFGBuildableFactory *New = nullptr;
+        if (bAimed)
+        {
+            const FTransform At = Old->GetActorTransform();
+            IFGDismantleInterface::Execute_PreUpgrade(Old);
+            TArray<AActor *> Children;
+            New = Cast<AFGBuildableFactory>(H->Construct(Children, FNetConstructionID()));
+            if (New)
+            {
+                IFGDismantleInterface::Execute_Upgrade(Old, New);
+                TArray<FInventoryStack> Back;
+                IFGDismantleInterface::Execute_GetDismantleRefund(Old, Refund ? *Refund : Back, true);
+                IFGDismantleInterface::Execute_Dismantle(Old);
+            }
+            Check(New && New->GetClass() == Load(TEXT("Build_") + Asset) && New->GetActorTransform().Equals(At, .1f),
+                  FString::Printf(TEXT("%s (%s) built over %s, in its place, begun play %d"), *GetNameSafe(New), *H->GetClass()->GetName(), *Was, New && New->HasActorBegunPlay()));
+        }
+        H->Destroy();
+        return New;
+    }
+    /** Would Asset's hologram take what it is aimed at as something to replace? */
+    static bool Takes(AFGCharacterPlayer *By, AFGBuildableFactory *Old, const FString &Asset)
+    {
+        AFGHologram *H = Old ? AFGHologram::SpawnHologramFromRecipe(Load(TEXT("Recipe_") + Asset), By, Old->GetActorLocation(), By) : nullptr;
+        if (!H)
+            return false;
+        H->UpdateHologramPlacement(FHitResult(Old, Old->FindComponentByClass<UPrimitiveComponent>(), Old->GetActorLocation(), FVector::UpVector));
+        const bool bTakes = H->GetUpgradedActor() != nullptr;
+        H->Destroy();
+        return bTakes;
+    }
+    static AFGBuildableFactory *VanillaMachine(UWorld *World, const TCHAR *Asset, const FVector &At, AActor *Node = nullptr, TSubclassOf<UFGRecipe> Recipe = nullptr)
+    {
+        const FMachine *M = Row(Asset);
+        const TCHAR *Name = M->Building ? M->Building : M->Folder;
+        return Machine(World, Name, At, Node, Recipe, LoadClass<UObject>(nullptr, *FString::Printf(TEXT("%s%s/Build_%s.Build_%s_C"), VanillaFactory, M->Folder, Name, Name)));
+    }
+    /** Every machine built over by the real hologram: vanilla, then Mk.1, Flux and back to Mk.2; and what each keeps. Nodes: a free one for
+     * each machine that needs one. */
+    static void CheckBuildOver(AHypermachinesSubsystem *Store, const FVector &At, const TMap<FString, AActor *> &Nodes)
+    {
+        UWorld *World = Store->GetWorld();
+        UClass *Body = LoadClass<AFGCharacterPlayer>(nullptr, TEXT("/Game/FactoryGame/Character/Player/Char_Player.Char_Player_C"));
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto *By = World->SpawnActor<AFGCharacterPlayer>(Body, At + FVector(0, 0, 3000), FRotator::ZeroRotator, Params);
+        if (!By)
+            return Check(false, TEXT("building over: no player"));
+        int32 Spot = 0;
+        TArray<TPair<TWeakObjectPtr<AFGBuildableFactory>, TWeakObjectPtr<AActor>>> OnNodes;
+        for (const FMachine &M : Machines())
+        {
+            if (M.Recipe)
+                continue;
+            const bool bNode = M.Kind == EMachine::Extractor || M.Kind == EMachine::FluidExtractor || M.Kind == EMachine::Geothermal || M.Kind == EMachine::Pressurizer;
+            AActor *Node = bNode ? Nodes.FindRef(M.Asset) : nullptr;
+            if (bNode && !Node)
+            {
+                Check(false, FString::Printf(TEXT("building over: no free node for the %s"), M.Asset));
+                continue;
+            }
+            const FVector Where = Node && !Node->IsA<AFGWaterVolume>() ? Node->GetActorLocation() : At + FVector(7000 * (Spot % 6), 7000 * (Spot / 6), 0);
+            ++Spot;
+            AFGBuildableFactory *B = VanillaMachine(World, M.Asset, Where, Node);
+            for (const TCHAR *Tier : {TEXT("Mk1"), TEXT("Flux"), TEXT("Mk2")})
+                B = B ? BuildOver(By, B, FString(M.Asset) + Tier) : nullptr;
+            if (Node && B)
+                OnNodes.Add({B, Node});
+        }
+        // Not over another machine, its own tier, or for a collector the Packager.
+        const FVector Side = At + FVector(0, 40000, 0);
+        AFGBuildableFactory *Mk1 = Machine(World, TEXT("HypersmelterMk1"), Side, nullptr, nullptr), *Packager = VanillaMachine(World, TEXT("Hyperpackager"), Side + FVector(5000, 0, 0));
+        Check(Takes(By, Mk1, TEXT("HypersmelterMk2")) && !Takes(By, Mk1, TEXT("HypersmelterMk1")) && !Takes(By, Mk1, TEXT("HyperconstructorMk2")) &&
+                  Takes(By, Packager, TEXT("HyperpackagerMk1")) && !Takes(By, Packager, TEXT("HyperWaterCollectorMk1")),
+              TEXT("a hologram takes other tiers and its own vanilla machine only"));
+
+        // A smelter with a belt out, a power line, ore, ingots and on standby: vanilla > Mk.4 > Flux > Mk.5. A shard and a Somersloop: the
+        // shard comes back at the first, the sloop goes along to Mk.4 and comes back at the Flux.
+        const TSubclassOf<UFGRecipe> Ingot = VanillaRecipe(TEXT("Smelter/Recipe_IngotIron"));
+        const TSubclassOf<UFGItemDescriptor> Ore = UFGRecipe::GetIngredients(World, Ingot)[0].ItemClass;
+        const TSubclassOf<UFGItemDescriptor> Sloop = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/Game/FactoryGame/Prototype/WAT/Desc_WAT1.Desc_WAT1_C"));
+        const TSubclassOf<UFGItemDescriptor> Shard = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/Game/FactoryGame/Resource/Environment/Crystal/Desc_CrystalShard.Desc_CrystalShard_C"));
+        UClass *BeltClass = LoadClass<UObject>(nullptr, *(FString(VanillaFactory) + TEXT("ConveyorBeltMk1/Build_ConveyorBeltMk1.Build_ConveyorBeltMk1_C")));
+        UClass *WireClass = LoadClass<UObject>(nullptr, *(FString(VanillaFactory) + TEXT("PowerLine/Build_PowerLine.Build_PowerLine_C")));
+        AFGBuildableFactory *S = VanillaMachine(World, TEXT("Hypersmelter"), Side + FVector(10000, 0, 0), nullptr, Ingot);
+        AFGBuildableFactory *Next = VanillaMachine(World, TEXT("Hyperconstructor"), Side + FVector(10000, 3000, 0));
+        AFGBuildableConveyorBelt *Line = S && Next ? Belt(World, BeltClass, Port(S, EFactoryConnectionDirection::FCD_OUTPUT), Port(Next, EFactoryConnectionDirection::FCD_INPUT)) : nullptr;
+        AFGBuildableWire *Wire = nullptr;
+        if (S && Next && WireClass)
+            Spawn(World, WireClass, S->GetActorLocation(), [&](AFGBuildable *Built) {
+                Wire = Cast<AFGBuildableWire>(Built);
+                Wire->Connect(S->FindComponentByClass<UFGCircuitConnectionComponent>(), Next->FindComponentByClass<UFGCircuitConnectionComponent>());
+            });
+        if (auto *M = Cast<AFGBuildableManufacturer>(S); M && Line && Wire)
+        {
+            M->SetIsProductionPaused(true);
+            M->GetInputInventory()->AddStackToIndex(0, FInventoryStack(70, Ore), true);
+            for (int32 I = 0; I < M->GetPotentialInventory()->GetSizeLinear(); ++I)
+                for (const TSubclassOf<UFGItemDescriptor> &Item : {Shard, Sloop})
+                    if (!M->GetPotentialInventory()->GetNumItems(Item) && M->GetPotentialInventory()->IsItemAllowed(Item, I))
+                        M->GetPotentialInventory()->AddStackToIndex(I, FInventoryStack(1, Item), true);
+            M->SetPendingProductionBoost(2.f);
+            UE_LOG(LogHypermachines, Display, TEXT("Self-test: smelter to build over has %d ore, %d shard, %d sloop, boost %.1f"), M->GetInputInventory()->GetNumItems(Ore),
+                   M->GetPotentialInventory()->GetNumItems(Shard), M->GetPotentialInventory()->GetNumItems(Sloop), M->GetPendingProductionBoost());
+            const auto Count = [](const TArray<FInventoryStack> &In, UClass *Of) {
+                int32 N = 0;
+                for (const FInventoryStack &Stack : In)
+                    N += Stack.Item.GetItemClass() == Of ? Stack.NumItems : 0;
+                return N;
+            };
+            const struct
+            {
+                const TCHAR *Asset;
+                int32 Sloops;
+                float Boost;
+                int32 ShardBack, SloopBack;
+                float Rate;
+            } Steps[] = {{TEXT("HypersmelterMk4"), 1, 2.f, 1, 0, 0}, {TEXT("HypersmelterFlux"), 0, 1.f, 0, 1, TierRates[3]}, {TEXT("HypersmelterMk5"), 0, 1.f, 0, 0, 0}};
+            for (const auto &Is : Steps)
+            {
+                TArray<FInventoryStack> Back;
+                M = M ? Cast<AFGBuildableManufacturer>(BuildOver(By, M, Is.Asset, &Back)) : nullptr;
+                if (!M)
+                    break;
+                const UFGFactoryConnectionComponent *BeltTo = Line->GetConnection0()->GetConnection();
+                const bool bWire = Wire->GetConnection(0)->GetOwner() == M || Wire->GetConnection(1)->GetOwner() == M;
+                const int32 OreIn = M->GetInputInventory()->GetNumItems(Ore), Sloops = M->GetPotentialInventory()->GetNumItems(Sloop);
+                Check(BeltTo && BeltTo->GetOwner() == M && bWire && M->GetCurrentRecipe() == Ingot && M->IsProductionPaused() && OreIn == 70 && !Count(Back, Ore),
+                      FString::Printf(TEXT("%s keeps its belt (to %s), power line %d, recipe %s, standby %d, ore %d (refunded %d)"), Is.Asset, *GetNameSafe(BeltTo ? BeltTo->GetOwner() : nullptr),
+                                      bWire, *GetNameSafe(M->GetCurrentRecipe()), M->IsProductionPaused(), OreIn, Count(Back, Ore)));
+                Check(Sloops == Is.Sloops && M->GetPendingProductionBoost() == Is.Boost && Count(Back, Shard) == Is.ShardBack && Count(Back, Sloop) == Is.SloopBack,
+                      FString::Printf(TEXT("%s has %d sloops, boost %.1f, gave back %d shards and %d sloops"), Is.Asset, Sloops, M->GetPendingProductionBoost(), Count(Back, Shard), Count(Back, Sloop)));
+                if (Is.Rate)
+                    Check(Store->FluxRate(M) == Is.Rate, FString::Printf(TEXT("%s over a Mk.4 runs at %.0f, want %.0f"), Is.Asset, Store->FluxRate(M), Is.Rate));
+            }
+        }
+        else
+            Check(false, FString::Printf(TEXT("building over: smelter %s, belt %s, power line %s"), *GetNameSafe(S), *GetNameSafe(Line), *GetNameSafe(Wire)));
+
+        // A battery keeps its charge, as much as it holds: vanilla at 80 MWh > Mk.2, set to 2,000 > Mk.1 (1,000).
+        AFGBuildableFactory *Battery = VanillaMachine(World, TEXT("HyperPowerStorage"), Side + FVector(15000, 0, 0));
+        FHypermachinesHooks::SetStore(Battery, 80.f);
+        Battery = BuildOver(By, Battery, TEXT("HyperPowerStorageMk2"));
+        const auto Charge = [](AFGBuildableFactory *B) { return B && B->GetPowerInfo() && B->GetPowerInfo()->GetBatteryInfo() ? B->GetPowerInfo()->GetBatteryInfo()->GetPowerStore() : -1.f; };
+        const float Kept = Charge(Battery);
+        FHypermachinesHooks::SetStore(Battery, 2000.f);
+        Battery = Battery ? BuildOver(By, Battery, TEXT("HyperPowerStorageMk1")) : nullptr;
+        Check(Kept == 80.f && Charge(Battery) == 1000.f, FString::Printf(TEXT("batteries built over: %.0f MWh of 80 kept, %.0f of 2000 in a Mk.1 (holds 1000)"), Kept, Charge(Battery)));
+
+        // A vanilla Water Extractor piped to a refinery, both built over: water goes on through the old pipe into the new refinery.
+        AActor *Lake = Nodes.FindRef(TEXT("HyperWaterExtractor"));
+        AFGBuildableFactory *Pump = VanillaMachine(World, TEXT("HyperWaterExtractor"), Side + FVector(20000, 0, 0), Lake);
+        AFGBuildableFactory *Refinery = VanillaMachine(World, TEXT("Hyperrefinery"), Side + FVector(20000, 6000, 0), nullptr, VanillaRecipe(TEXT("OilRefinery/Recipe_AluminaSolution")));
+        const auto PipeIn = [](AFGBuildableFactory *M) -> UFGPipeConnectionComponent * {
+            TInlineComponentArray<UFGPipeConnectionComponent *> Pipes(M);
+            for (UFGPipeConnectionComponent *Pipe : Pipes)
+                if (Pipe->GetPipeConnectionType() == EPipeConnectionType::PCT_CONSUMER)
+                    return Pipe;
+            return nullptr;
+        };
+        UClass *PipeClass = LoadClass<UObject>(nullptr, *(FString(VanillaFactory) + TEXT("PipelineMk2/Build_PipelineMK2.Build_PipelineMK2_C")));
+        AFGBuildablePipeline *Pipe = Pump && Refinery ? PipeRun(World, FirstPipe(Pump), PipeClass, 1, PipeIn(Refinery)) : nullptr;
+        if (!Pipe)
+            Check(false, TEXT("building over: no pipe from pump to refinery"));
+        else
+        {
+            Pump = BuildOver(By, Pump, TEXT("HyperWaterExtractorMk1"));
+            Refinery = BuildOver(By, Refinery, TEXT("HyperrefineryMk1"));
+        }
+        // The same line built new, to compare the flow with.
+        AFGBuildableFactory *NewPump = Machine(World, TEXT("HyperWaterExtractorMk1"), Side + FVector(26000, 0, 0), Lake, nullptr);
+        AFGBuildableFactory *NewRefinery = Machine(World, TEXT("HyperrefineryMk1"), Side + FVector(26000, 6000, 0), nullptr, VanillaRecipe(TEXT("OilRefinery/Recipe_AluminaSolution")));
+        AFGBuildablePipeline *NewPipe = NewPump && NewRefinery ? PipeRun(World, FirstPipe(NewPump), PipeClass, 1, PipeIn(NewRefinery)) : nullptr;
+        By->Destroy();
+        Later(Store, [=, World = TWeakObjectPtr<UWorld>(World)] {
+            for (const auto &[B, Node] : OnNodes)
+            {
+                TScriptInterface<IFGExtractableResourceInterface> On;
+                if (auto *X = Cast<AFGBuildableResourceExtractorBase>(B.Get()))
+                    On = X->GetExtractableResource();
+                else if (auto *G = Cast<AFGBuildableGeneratorGeoThermal>(B.Get()))
+                    On = FHypermachinesHooks::GeyserOf(G);
+                auto *Core = Cast<AFGResourceNodeFrackingCore>(Node.Get());
+                const bool bLake = Node.IsValid() && Node->IsA<AFGWaterVolume>(); // never occupied
+                Check(B.IsValid() && On.GetObject() == Node.Get() && (bLake || (On && On->IsOccupied())) && (!Core || Core->GetActivator().Get() == B.Get()),
+                      FString::Printf(TEXT("%s, built over three times, is on %s: %d, occupied %d, a well's own %d"), *GetNameSafe(B.Get()), *GetNameSafe(Node.Get()), On.GetObject() == Node.Get(),
+                                      On && On->IsOccupied(), !Core || Core->GetActivator().Get() == B.Get()));
+            }
+            TArray<FString> Left;
+            for (TActorIterator<AFGBuildableFactory> It(World.Get()); It; ++It)
+                for (const auto &[B, Node] : OnNodes)
+                    if (B.IsValid() && *It != B.Get() && !Node->IsA<AFGWaterVolume>() && FVector::Dist(It->GetActorLocation(), B->GetActorLocation()) < 10)
+                        Left.Add(It->GetName());
+            Check(!Left.Num(), FString::Printf(TEXT("machines left under the ones built over them: %d %s"), Left.Num(), *FString::Join(Left, TEXT(" "))));
+        });
+        struct FLine
+        {
+            TWeakObjectPtr<AFGBuildableFactory> Pump, Refinery;
+            TWeakObjectPtr<AFGBuildablePipeline> Pipe;
+        };
+        const FLine Over{Pump, Refinery, Pipe}, New{NewPump, NewRefinery, NewPipe};
+        const auto Water = [PipeIn](const FLine &Of) {
+            auto *M = Cast<AFGBuildableManufacturer>(Of.Refinery.Get());
+            UFGPipeConnectionComponent *In = M ? PipeIn(M) : nullptr;
+            return In && In->GetInventoryAccessIndex() >= 0 ? AtIndex(M->GetInputInventory(), In->GetInventoryAccessIndex()) / 1000.f : -1.f;
+        };
+        for (const float After : {5.f, 10.f, 15.f, 20.f, 30.f, 45.f, 60.f})
+        {
+            FTimerHandle Timer;
+            Store->GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(Store, [=] {
+                const auto Held = [](const FLine &Of) { return Of.Pipe.IsValid() ? Of.Pipe->GetFluidBox()->Content : -1.f; };
+                UE_LOG(LogHypermachines, Display, TEXT("Self-test: water after %.0f s, refinery and pipe: built over %.1f and %.1f, new %.1f and %.1f m³"), After, Water(Over), Held(Over), Water(New), Held(New));
+                if (After < 60.f)
+                    return;
+                UFGPipeConnectionComponent *In = Over.Refinery.IsValid() ? PipeIn(Over.Refinery.Get()) : nullptr;
+                const UFGPipeConnectionComponentBase *Out = Over.Pipe.IsValid() ? Over.Pipe->GetPipeConnection0()->GetConnection() : nullptr;
+                const bool bJoined = In && Out && In->GetConnection() == Over.Pipe->GetPipeConnection1() && Out->GetOwner() == Over.Pump.Get();
+                Check(bJoined && Water(New) > 0.f && Water(Over) >= Water(New) * .95f,
+                      FString::Printf(TEXT("pump > pipe > refinery, both ends built over: joined %d, %.1f m³ in the refinery after a minute, %.1f in one built new"), bJoined, Water(Over), Water(New)));
+            }), After, false);
+        }
+    }
+
     static void Run(AHypermachinesSubsystem *Store)
     {
         UWorld *World = Store->GetWorld();
@@ -766,15 +1015,15 @@ struct FHypermachinesSelfTest
         CheckNoIngredients(Stocked.Get()); // still empty
         if (AFGResourceNode *Node = Free())
             Blocked = Machine(World, TEXT("HyperminerMk6"), Node->GetActorLocation(), Node, nullptr);
-        // 10. A Flux built over another miner keeps that miner's rate: a Flux, then a vanilla Miner Mk.3. (The hook on the
-        // hologram needs a player: check it by hand.)
+        // 10. A Flux built over another miner keeps that miner's rate: a Flux, then a vanilla Miner Mk.3. (Building over by
+        // hologram: section 26.)
         AFGResourceNode *A = Free(), *B2 = Free(), *C = Free(), *D = Free();
         if (A && B2 && C && D)
         {
             AFGBuildableFactory *OldFlux = Machine(World, TEXT("HyperminerFlux"), A->GetActorLocation(), A, nullptr);
             SetRate(Store, OldFlux, 12345.f);
             AFGBuildableFactory *NewFlux = Machine(World, TEXT("HyperminerFlux"), B2->GetActorLocation(), B2, nullptr);
-            FHypermachinesHooks::KeepRate(Cast<AFGBuildableResourceExtractor>(OldFlux), NewFlux); // what building over it calls
+            FHypermachinesHooks::KeepRate(OldFlux, NewFlux); // what building over it calls
             Check(Store->FluxRate(NewFlux) == 12345.f, FString::Printf(TEXT("Flux over a Flux at 12345: %.0f"), Store->FluxRate(NewFlux)));
             SetRates.Add(NewFlux->GetName(), Store->FluxRate(NewFlux));
             UClass *MinerMk3 = LoadClass<UObject>(nullptr, *(FString(VanillaFactory) + TEXT("MinerMk3/Build_MinerMk3.Build_MinerMk3_C")));
@@ -1502,6 +1751,25 @@ struct FHypermachinesSelfTest
         }
         // 27. Each player's own last rate, and blueprints'.
         CheckPlayers(Store, Side + FVector(0, 10000, 0));
+        // 28. Building over other tiers, on nodes nothing above took.
+        {
+            const auto Left = [&]<typename T>(TFunctionRef<bool(T *)> Fits) -> AActor * {
+                T *Best = nullptr;
+                for (TActorIterator<T> It(World); It; ++It)
+                    if (!It->IsOccupied() && Fits(*It) && (!Best || FVector::Dist(It->GetActorLocation(), First) < FVector::Dist(Best->GetActorLocation(), First)))
+                        Best = *It;
+                return Best;
+            };
+            const auto NodeOf = [&](const UClass *Item) {
+                return Left.operator()<AFGResourceNode>([Item](AFGResourceNode *N) {
+                    return N->GetResourceClass().Get() == Item && !N->IsA<AFGResourceNodeFrackingSatellite>() && !N->IsA<AFGResourceNodeFrackingCore>() && !N->GetClass()->GetName().Contains(TEXT("Deposit"));
+                });
+            };
+            CheckBuildOver(Store, Up + FVector(60000, 60000, 6000),
+                           {{TEXT("Hyperminer"), NodeOf(Ore)}, {TEXT("HyperOilExtractor"), NodeOf(Oil)}, {TEXT("HyperWaterExtractor"), Lake},
+                            {TEXT("HyperGeothermalGenerator"), Left.operator()<AFGResourceNodeGeyser>([](AFGResourceNodeGeyser *) { return true; })},
+                            {TEXT("HyperResourceWellPressurizer"), Left.operator()<AFGResourceNodeFrackingCore>([](AFGResourceNodeFrackingCore *) { return true; })}});
+        }
 
         for (FRig &Rig : Rigs)
             Rig.Actor = GetNameSafe(Rig.Machine.Get()), Rig.SinkActor = Rig.Sink.IsValid() ? Rig.Sink->GetName() : FString();

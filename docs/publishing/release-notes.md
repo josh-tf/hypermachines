@@ -1,15 +1,13 @@
-A 24 × 24 × 24 Blueprint Designer, and a fix for the look and the floor of the others.
+Upgrade a machine by building the next tier over it. Beta: keep a backup of your saves.
 
 ## New
 
-- **Hyper Blueprint Designer Flux:** 24 × 24 × 24 foundations, for 6 times the cost of the vanilla Mk.3. Its research comes after the Giant's in the MAM. Thousands of parts in one designer slow the server down, so fill it with care.
-
-## Fixed
-
-- **The Hyper Blueprint Designers looked like a vanilla Mk.3:** the floor, border and cage stayed 6 × 6 × 6 foundations in the middle, with nothing to see or stand on beyond them. They now fill the whole designer: 8, 12 and 16 foundations a side for the Large, Huge and Giant. Designers you've already built are fixed when you load your save, and blueprints saved in them are unaffected.
+- **Build over:** aim a Hypermachine at another tier of the same machine, or at the vanilla building it's based on, and click. Belts, pipes, power, recipe, contents and standby stay as they were, and you get the old machine's parts back.
+- Somersloops stay in where the new tier takes them, and a Hyper Power Storage keeps its charge.
+- It works downwards too. What doesn't fit in the smaller machine comes back to you with the parts.
 
 ## Install
 
-Use [Satisfactory Mod Manager](https://smm.ficsit.app/) and search for Hypermachines. For a manual install, download the zip for your platform (`Hypermachines-0.4.0-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermachines`. `Hypermachines-0.4.0.zip` holds all three and is the one mod managers use.
+This version isn't on ficsit.app yet, so Satisfactory Mod Manager still installs an older one. To get it now, download the zip for your platform (`Hypermachines-0.5.0-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermachines`. `Hypermachines-0.5.0.zip` holds all three, for mod managers.
 
 Built for Satisfactory 1.2.6 with SML 3.12.1. Use the same mod version on the server and every client.

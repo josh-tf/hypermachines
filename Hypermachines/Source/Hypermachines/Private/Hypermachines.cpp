@@ -6,6 +6,7 @@
 // already finish several, so a Hyperminer just gets more items per cycle and a shorter cycle. A manufacturer (Hypersmelter and the rest)
 // instead runs in batches: every cycle due in a step is done in one go, with slots far over the stack size (research/findings.md).
 #include "Hypermachines.h"
+#include "HypermachinesHologram.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Buildables/FGBuildableBlueprintDesigner.h"
 #include "Buildables/FGBuildableFrackingActivator.h"
@@ -23,6 +24,7 @@
 #include "FGFactorySettings.h"
 #include "FGPipeConnectionComponent.h"
 #include "FGPipeConnectionFactory.h"
+#include "FGPipeSubsystem.h"
 #include "Curves/CurveFloat.h"
 #include "FGPowerCircuit.h"
 #include "FGPowerInfoComponent.h"
@@ -40,6 +42,7 @@
 #include "FGCharacterPlayer.h"
 #include "FGColoredInstanceMeshProxy.h"
 #include "Hologram/FGResourceExtractorHologram.h"
+#include "Hologram/FGWaterPumpHologram.h"
 #include "FGFactoryClipboard.h"
 #include "FGHUD.h"
 #include "FGInputLibrary.h"
@@ -1282,13 +1285,18 @@ class FHypermachinesHooks
                              if (KindOf(Self->GetOwner()))
                                  Scope(Self, Dt * PullScale, Out, Type, Most);
                          });
-        // A Flux built over another miner keeps that miner's rate. Only miners can be built over one another. (The game's
-        // Upgrade_Implementation is empty, too short to hook; the hologram's construct has both machines.)
+        // A machine built over another takes over what it had. (The game's Upgrade_Implementation is empty, too short to hook; the
+        // hologram's construct has both machines, and runs before the old one's refund is worked out.) One body for every hologram
+        // of ours and for the game's extractors, as none has a construct of its own.
         SUBSCRIBE_METHOD_VIRTUAL_AFTER(AFGBuildableHologram::Construct, GetMutableDefault<AFGResourceExtractorHologram>(),
                                        [](AActor *const &Built, AFGBuildableHologram *Hologram, TArray<AActor *> &, FNetConstructionID) {
-                                           if (IsFlux(Built))
-                                               KeepRate(Cast<AFGBuildableResourceExtractor>(Hologram->GetUpgradedActor()), Cast<AFGBuildableFactory>(Built));
+                                           CarryOver(Cast<AFGBuildableFactory>(Hologram->GetUpgradedActor()), Cast<AFGBuildableFactory>(Built));
                                        });
+        // The game's extractors can be built over another tier, but a Water Extractor's hologram takes nothing but water as its target.
+        SUBSCRIBE_METHOD_VIRTUAL(AFGWaterPumpHologram::IsValidHitResult, GetMutableDefault<AFGWaterPumpHologram>(), [](auto &Scope, const AFGWaterPumpHologram *Self, const FHitResult &Hit) {
+            if (UpgradeTarget(Hit.GetActor(), Self->GetBuildClass()))
+                Scope.Override(true);
+        });
         // Copy and Paste carry a Flux's rate. The copy is the local player's; the paste goes to the server as a typed rate does.
         const auto Copied = [](const UObject *Self, UFGFactoryClipboardSettings *Settings) {
             if (IsFlux(Self))
@@ -1398,11 +1406,114 @@ class FHypermachinesHooks
             Remote->Server_SetRate(Self, CopiedRate);
     }
 
-    /** Server: a Flux built over Old starts at Old's rate. */
-    static void KeepRate(AFGBuildableResourceExtractor *Old, AFGBuildableFactory *New)
+    /** Server: a Flux built over Old starts at Old's rate. A vanilla machine other than a miner has none to give (its recipe sets it). */
+    static void KeepRate(AFGBuildableFactory *Old, AFGBuildableFactory *New)
     {
-        if (AHypermachinesSubsystem *Subsystem = Old && IsFlux(New) ? Store(New) : nullptr)
-            Subsystem->SetFluxRate(New, IsFlux(Old) ? Subsystem->FluxRate(Old) : Old->GetExtractionPerMinute()); // m³ for a pump
+        AHypermachinesSubsystem *Subsystem = Old && IsFlux(New) ? Store(New) : nullptr;
+        const auto *Miner = Cast<AFGBuildableResourceExtractor>(Old);
+        const FKind *Was = KindOf(Old);
+        if (Subsystem && (Miner || Was))
+            Subsystem->SetFluxRate(New, IsFlux(Old) ? Subsystem->FluxRate(Old) : Miner ? Miner->GetExtractionPerMinute() : Was->TierRate()); // m³ for a pump
+    }
+
+    /** May a machine of class New be built over this one? Another tier of the same machine, up or down, or the vanilla building it is
+     * based on (not a Packager under a collector, which is another machine on the same building). */
+    static AFGBuildableFactory *UpgradeTarget(AActor *Aimed, const UClass *New)
+    {
+        const FKind *Kind = Kinds.Find(New), *Was = KindOf(Aimed);
+        if (!Kind || !IsValid(Aimed) || Aimed->GetClass() == New)
+            return nullptr;
+        const bool bSame = Was ? Was->Machine == Kind->Machine : !Kind->Machine->Recipe && Aimed->GetClass() == New->GetSuperClass();
+        return bSame ? Cast<AFGBuildableFactory>(Aimed) : nullptr;
+    }
+
+    /** Server: a machine built over Old takes over its pipes, recipe, contents, Somersloops, rate, charge and standby. The game's
+     * hologram has moved its belts and power lines by now, but no pipes. What doesn't fit stays in Old and comes back with its refund. */
+    static void CarryOver(AFGBuildableFactory *Old, AFGBuildableFactory *New)
+    {
+        const FKind *Kind = KindOf(New);
+        if (!Old || !New || !New->HasAuthority() || (!Kind && !KindOf(Old)))
+            return;
+        const auto Same = [New]<typename T>(const T *Of) { return FindObjectFast<T>(New, Of->GetFName()); }; // both are the same vanilla building
+        TInlineComponentArray<UFGPipeConnectionComponent *> Pipes(Old);
+        for (UFGPipeConnectionComponent *Pipe : Pipes)
+        {
+            UFGPipeConnectionComponentBase *Other = Pipe->GetConnection(), *Ours = Same(Pipe);
+            if (!Other || !Ours || Ours->IsConnected())
+                continue;
+            Pipe->ClearConnection();
+            Ours->SetConnection(Other);
+            // Its network learns what it is joined to when it registers.
+            if (auto *Fluid = Cast<IFGFluidIntegrantInterface>(Other->GetOwner()))
+                if (AFGPipeSubsystem *Networks = AFGPipeSubsystem::Get(New->GetWorld()))
+                    Networks->UnregisterFluidIntegrant(Fluid), Networks->RegisterFluidIntegrant(Fluid);
+        }
+        KeepRate(Old, New);
+        const auto *From = Cast<AFGBuildableManufacturer>(Old);
+        if (auto *To = Cast<AFGBuildableManufacturer>(New); From && To && From->GetCurrentRecipe())
+            To->SetRecipe(From->GetCurrentRecipe());
+        if (Kind) // its slots grown before they are filled
+            Configure(New, *Kind, Kind->Tier == Tiers ? Store(New)->FluxRate(New) : Kind->TierRate());
+        const bool bSloops = Kind ? TakesSloops(*Kind, New) : New->CanChangeProductionBoost();
+        TInlineComponentArray<UFGInventoryComponent *> Inventories(Old);
+        for (UFGInventoryComponent *Inventory : Inventories)
+        {
+            UFGInventoryComponent *Into = Same(Inventory);
+            FInventoryStack Stack;
+            for (int32 I = 0; Into && I < Inventory->GetSizeLinear(); ++I)
+            {
+                if (!Into->IsValidIndex(I) || !Inventory->GetStackFromIndex(I, Stack) || !Stack.HasItems() || !Into->IsItemAllowed(Stack.Item.GetItemClass(), I))
+                    continue;
+                // Of the clock's slots only the Somersloops, where they still work.
+                if (Inventory == Old->GetPotentialInventory() &&
+                    (!bSloops || !Stack.Item.GetItemClass()->IsChildOf<UFGPowerShardDescriptor>() ||
+                     UFGPowerShardDescriptor::GetPowerShardType(TSubclassOf<UFGPowerShardDescriptor>(Stack.Item.GetItemClass().Get())) != EPowerShardType::PST_ProductionBoost))
+                    continue;
+                if (const int32 Moved = Into->AddStackToIndex(I, Stack, true); Moved > 0)
+                    Inventory->RemoveFromIndex(I, Moved);
+            }
+        }
+        if (bSloops)
+            New->SetPendingProductionBoost(Old->GetPendingProductionBoost());
+        if (auto *Battery = Cast<AFGBuildablePowerStorage>(New))
+        {
+            const auto StoreOf = [](AFGBuildablePowerStorage *B) {
+                UFGPowerInfoComponent *Info = B->GetPowerInfo();
+                return Info ? Info->GetBatteryInfo() : nullptr;
+            };
+            auto *Was = CastChecked<AFGBuildablePowerStorage>(Old);
+            const UFGBatteryInfo *Held = StoreOf(Was);
+            Battery->mPowerStore = FMath::Min(Held ? Held->mPowerStore : Was->mPowerStore, Battery->mPowerStoreCapacity);
+            if (UFGBatteryInfo *Info = StoreOf(Battery))
+                Info->mPowerStore = Battery->mPowerStore;
+        }
+        New->SetIsProductionPaused(Old->IsProductionPaused());
+    }
+
+    static TScriptInterface<IFGExtractableResourceInterface> GeyserOf(const AFGBuildableGeneratorGeoThermal *G) { return G->mExtractableResource; }
+    /** Frees a geyser for the generator built over this one; also so that this one's end doesn't free it again. */
+    static void ReleaseGeyser(AFGBuildableFactory *Old)
+    {
+        if (auto *G = Cast<AFGBuildableGeneratorGeoThermal>(Old))
+        {
+            if (IFGExtractableResourceInterface *Geyser = Cast<IFGExtractableResourceInterface>(G->mExtractableResource.Get()))
+                Geyser->SetIsOccupied(false);
+            G->mExtractableResource = nullptr;
+        }
+    }
+
+    /** The hologram that can be built over other tiers, for the machines whose own can't. The rest are extractors', which can. */
+    static void SetHologram(UClass *Buildable)
+    {
+        const FClassProperty *Field = FindFProperty<FClassProperty>(AFGBuildable::StaticClass(), TEXT("mHologramClass"));
+        UObject *Default = Buildable->GetDefaultObject();
+        const UObject *Was = Field ? Field->GetObjectPropertyValue_InContainer(Default) : nullptr;
+        if (Was == AFGFactoryHologram::StaticClass() || Was == AFGBuildableHologram::StaticClass())
+            Field->SetObjectPropertyValue_InContainer(Default, AHypermachinesHologram::StaticClass());
+        else if (Was == AFGGeoThermalGeneratorHologram::StaticClass())
+            Field->SetObjectPropertyValue_InContainer(Default, AHypermachinesGeothermalHologram::StaticClass());
+        else if (!Buildable->IsChildOf<AFGBuildableResourceExtractorBase>())
+            UE_LOG(LogHypermachines, Warning, TEXT("%s has the hologram %s: it can't be built over other tiers"), *Buildable->GetName(), *GetNameSafe(Was));
     }
 
     static void SplitRefund(const AFGBuildable *Received, TArray<FInventoryStack> &Refund, bool)
@@ -1726,6 +1837,7 @@ void SetUp()
                 Class->AddToRoot();
             const FKind Kind{&Machine, Tier};
             Kinds.Add(Buildable, Kind);
+            FHypermachinesHooks::SetHologram(Buildable);
             if (Machine.Recipe)
                 Machine.Recipe->GetDefaultObject<UHypermachinesCollectorRecipe>()->Setup(nullptr, 0, nullptr, nullptr, Buildable);
             FHypermachinesHooks::SetDefaultPower(Buildable, Kind, Tier == Tiers ? StartRate(nullptr, Kind) : Kind.TierRate());
@@ -1933,6 +2045,54 @@ void AHypermachinesSubsystem::Unlock()
         if (UClass *Node = LoadResearch(Tier); Node && !Manager->IsSchematicPurchased(Node))
             Manager->GiveAccessToSchematic(Node, nullptr,
                                            ESchematicUnlockFlags::Force | ESchematicUnlockFlags::SuppressNarrativeMessages | ESchematicUnlockFlags::BlockTelemetry);
+}
+
+void AHypermachinesHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AHypermachinesHologram, mUpgradeTarget);
+}
+bool AHypermachinesHologram::IsValidHitResult(const FHitResult &Hit) const
+{
+    return FHypermachinesHooks::UpgradeTarget(Hit.GetActor(), mBuildClass) || Super::IsValidHitResult(Hit);
+}
+bool AHypermachinesHologram::TryUpgrade(const FHitResult &Hit)
+{
+    mUpgradeTarget = FHypermachinesHooks::UpgradeTarget(Hit.GetActor(), mBuildClass);
+    if (mUpgradeTarget)
+        SetActorTransform(mUpgradeTarget->GetActorTransform());
+    return mUpgradeTarget != nullptr;
+}
+
+void AHypermachinesGeothermalHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AHypermachinesGeothermalHologram, mGeneratorTarget);
+}
+bool AHypermachinesGeothermalHologram::IsValidHitResult(const FHitResult &Hit) const
+{
+    return FHypermachinesHooks::UpgradeTarget(Hit.GetActor(), mBuildClass) || Super::IsValidHitResult(Hit);
+}
+bool AHypermachinesGeothermalHologram::TryUpgrade(const FHitResult &Hit)
+{
+    mGeneratorTarget = FHypermachinesHooks::UpgradeTarget(Hit.GetActor(), mBuildClass);
+    if (!mGeneratorTarget)
+        return false;
+    mSnappedExtractableResource = FHypermachinesHooks::GeyserOf(CastChecked<AFGBuildableGeneratorGeoThermal>(mGeneratorTarget));
+    SetActorTransform(mGeneratorTarget->GetActorTransform());
+    return true;
+}
+void AHypermachinesGeothermalHologram::CheckValidPlacement()
+{
+    if (mGeneratorTarget) // its geyser is taken, by the one it replaces
+        AFGBuildableHologram::CheckValidPlacement();
+    else
+        Super::CheckValidPlacement();
+}
+void AHypermachinesGeothermalHologram::ConfigureActor(AFGBuildable *Built) const
+{
+    FHypermachinesHooks::ReleaseGeyser(mGeneratorTarget);
+    Super::ConfigureActor(Built);
 }
 
 float AHypermachinesSubsystem::FluxRate(const AFGBuildableFactory *Machine) const

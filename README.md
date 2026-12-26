@@ -112,6 +112,8 @@ The Flux has no fixed rate. Use a placed one (the interact key) and type a rate:
 2. Build them from the build menu: each one sits just after the vanilla building it's based on.
 3. Feed them with belts and pipes that keep up, such as **[Hyperbelt](https://github.com/josh-tf/hyperbelt)** and **[Hyperpipes](https://github.com/josh-tf/hyperpipes)** of the same tier.
 
+**Upgrading.** Aim a Hypermachine at another tier of the same machine, or at the vanilla building it's based on, and build it right there. It keeps its belts, pipes, power, recipe, contents and standby, and you get the old one's parts back. Somersloops stay where the new tier takes them, and a battery keeps its charge. What doesn't fit comes back to you with the parts.
+
 | Tier | Busiest belt | Busiest pipe | Generators | Research (MAM) | Build cost |
 | --- | --- | --- | --- | --- | --- |
 | Mk.1 | 2,400/min | 1,200 m³/min | 10× vanilla | 50 Heavy Modular Frame, 100 Computer, 200 Alclad Aluminum Sheet, 200 Aluminum Casing | 10 Heavy Modular Frame, 20 Computer, 50 Alclad Aluminum Sheet, 50 Aluminum Casing |

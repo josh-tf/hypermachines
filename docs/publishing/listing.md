@@ -64,6 +64,8 @@ The game finishes at most one production cycle per machine per factory step, so 
 2. Build them from the build menu: each sits just after the vanilla building it's based on.
 3. Feed them with belts and pipes that keep up, such as **Hyperbelt** and **Hyperpipes** of the same tier.
 
+**Upgrading.** Aim a Hypermachine at another tier of the same machine, or at the vanilla building it's based on, and build it right there. It keeps its belts, pipes, power, recipe, contents and standby, and you get the old one's parts back. Somersloops stay where the new tier takes them, and a battery keeps its charge. What doesn't fit comes back to you with the parts.
+
 ## Tiers
 
 | Tier | Busiest belt | Busiest pipe | Generators | Research (MAM) | Build cost |
