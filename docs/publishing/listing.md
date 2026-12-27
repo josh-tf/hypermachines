@@ -50,6 +50,8 @@ Every production machine, extractor and generator in the game, from the Construc
 
 Unlocks through the **Hypermachines** research tree in the MAM, one research per tier. The Blueprint Designers have their own column there, with no machine tier needed first.
 
+**Costs too high for where you are?** Each save can switch to **Early game** or **Free** costs with **Research and build costs**, in pause menu > Mod Savegame Settings.
+
 ## How it's different
 
 The game finishes at most one production cycle per machine per factory step, so turning up a machine's speed stops working long before these rates. Hypermachines works around that:

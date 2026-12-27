@@ -933,6 +933,7 @@ struct FHypermachinesSelfTest
         Rigs.Reset(), Gens.Reset(), Sinks.Reset(), Batteries.Reset(), Idles.Reset(); // from an earlier world
         CheckTyping();
         Research(World);
+        HyperCosts::Test(World, CostsKey, (Tiers + 1) * (Machines().Num() + 1) + 2 * Designers().Num(), [](bool bPass, const FString &What) { Check(bPass, What); });
         TSubclassOf<UFGRecipe> Ingot = LoadClass<UFGRecipe>(nullptr, TEXT("/Game/FactoryGame/Recipes/Smelter/Recipe_IngotIron.Recipe_IngotIron_C"));
         UClass *Ore = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/Game/FactoryGame/Resource/RawResources/OreIron/Desc_OreIron.Desc_OreIron_C"));
         TArray<AFGResourceNode *> Impure, Normal, Any;
@@ -1813,12 +1814,32 @@ struct FHypermachinesSelfTest
         Check(Holds > 5000 && Back >= Holds && !Over,
               FString::Printf(TEXT("%s holds %lld; dismantling gives back %lld in %d stacks, %d over a stack"), What, Holds, Back, Refund.Num(), Over));
     }
+    /** Dismantling gives back the cost of the moment, not the one paid: the costs setting's tooltip says so. */
+    static void CheckRefundCosts(AFGBuildableFactory *M)
+    {
+        M->SetBuiltWithRecipe(Load(TEXT("Recipe_HypersmelterMk1"))); // as the build gun leaves it
+        const auto Parts = [M](int32 Choice) {
+            HyperCosts::Apply(Choice);
+            int64 Total[2] = {};
+            for (const bool bFree : {false, true}) // with the build cost, and only what it holds
+            {
+                TArray<FInventoryStack> Refund;
+                IFGDismantleInterface::Execute_GetDismantleRefund(M, Refund, bFree);
+                for (const FInventoryStack &S : Refund)
+                    Total[bFree] += S.NumItems;
+            }
+            return Total[0] - Total[1];
+        };
+        const int64 Early = Parts(HyperCosts::EarlyGame), Free = Parts(HyperCosts::Free), Standard = Parts(HyperCosts::Standard);
+        Check(Standard == 130 && Early == 70 && !Free, FString::Printf(TEXT("dismantling a Hypersmelter Mk.1 gives back %lld parts on Standard, %lld on Early game, %lld on Free"), Standard, Early, Free));
+    }
     static void CheckRefunds()
     {
         if (auto *M = Cast<AFGBuildableManufacturer>(Stocked.Get()))
         {
             M->GetInputInventory()->AddStack(FInventoryStack(9000, UFGRecipe::GetIngredients(M, M->GetCurrentRecipe())[0].ItemClass), true);
             CheckRefund(M, TEXT("stocked Hypersmelter Mk.1"));
+            CheckRefundCosts(M);
         }
         auto *X = Cast<AFGBuildableResourceExtractor>(Blocked.Get());
         Check(X && AtIndex(X->GetOutputInventory(), 0) == BigSlot, FString::Printf(TEXT("blocked Hyperminer stops at %d ore"), X ? AtIndex(X->GetOutputInventory(), 0) : -1));

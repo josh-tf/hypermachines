@@ -124,6 +124,24 @@ The Flux has no fixed rate. Use a placed one (the interact key) and type a rate:
 | Mk.6 | 120,000/min | 60,000 m³/min | 250× | 100 Singularity Cell, 100 Neural-Quantum Processor, 100 Superposition Oscillator, 250 Fused Modular Frame | 50 Fused Modular Frame, 100 Dark Matter Crystal, 10 Singularity Cell, 10 Neural-Quantum Processor, 10 Superposition Oscillator |
 | Flux | up to 240,000, as you type | up to 60,000 m³ | up to 250× | 200 Singularity Cell, 200 Neural-Quantum Processor, 500 Dark Matter Crystal, 200 Superposition Oscillator | 50 Fused Modular Frame, 200 Dark Matter Crystal, 20 Singularity Cell, 20 Neural-Quantum Processor, 20 Superposition Oscillator |
 
+**Costs.** The save has one more setting, **Research and build costs**, under pause menu > **Mod Savegame Settings**. It applies straight away, to every player:
+
+- **Standard:** the costs above. Changes other mods make to them, such as ContentLib patches, are kept.
+- **Early game:** parts you can make much sooner, in the table below.
+- **Free:** no parts needed. Research is still done in order.
+
+| Early game | Research (MAM) | Build cost |
+| --- | --- | --- |
+| Mk.1 | 50 Modular Frame, 50 Motor, 200 Steel Beam | 10 Modular Frame, 10 Motor, 50 Steel Beam |
+| Mk.2 | 100 Modular Frame, 100 Motor, 100 Encased Industrial Beam | 15 Modular Frame, 15 Motor, 30 Encased Industrial Beam |
+| Mk.3 | 25 Heavy Modular Frame, 100 Motor, 200 Encased Industrial Beam | 5 Heavy Modular Frame, 20 Motor, 50 Encased Industrial Beam |
+| Mk.4 | 50 Heavy Modular Frame, 50 Computer, 200 Plastic | 10 Heavy Modular Frame, 10 Computer, 50 Plastic |
+| Mk.5 | 50 Heavy Modular Frame, 100 Computer, 200 Alclad Aluminum Sheet | 15 Heavy Modular Frame, 20 Computer, 50 Alclad Aluminum Sheet |
+| Mk.6 | 100 Heavy Modular Frame, 100 Computer, 300 Alclad Aluminum Sheet | 20 Heavy Modular Frame, 30 Computer, 100 Alclad Aluminum Sheet |
+| Flux | 100 Heavy Modular Frame, 200 Computer, 300 Alclad Aluminum Sheet, 300 Aluminum Casing | 30 Heavy Modular Frame, 40 Computer, 100 Alclad Aluminum Sheet, 100 Aluminum Casing |
+
+A Blueprint Designer costs 15 Modular Frame, 50 Steel Beam and 50 Cable on Early game, and its research 10 Modular Frame and 100 Cable, times 2, 3, 4 or 6 by size. Dismantling gives back what a building costs at the time, not what you paid.
+
 Every machine of a tier costs the same. Byproducts must still be taken away, as in vanilla.
 
 [Report a problem](https://github.com/josh-tf/hypermachines/issues)

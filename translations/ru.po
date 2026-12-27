@@ -176,6 +176,31 @@ msgid "Hyperconverter"
 msgstr "Hyperconverter"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,CostsEarly"
+msgid "Early game"
+msgstr "Начало игры"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,CostsFree"
+msgid "Free"
+msgstr "Бесплатно"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,CostsName"
+msgid "Research and build costs"
+msgstr "Стоимость исследований и строительства"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,CostsStandard"
+msgid "Standard"
+msgstr "Обычная"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,CostsTip"
+msgid "What this mod's research and buildings cost in this save. Applies straight away.\n\nStandard: the normal costs.\n\nEarly game: parts you can make much sooner.\n\nFree: no parts needed. Research is still done in order.\n\nDismantling gives back what a building costs at the time, not what you paid."
+msgstr "Сколько стоят исследования и постройки этого мода в этом сохранении. Применяется сразу.\n\nОбычная: стандартная стоимость.\n\nНачало игры: детали, которые можно производить гораздо раньше.\n\nБесплатно: детали не нужны. Исследования по-прежнему проводятся по порядку.\n\nПри сносе возвращается то, что постройка стоит в этот момент, а не то, что вы заплатили."
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,DesignerFlux"
 msgid "Hyper Blueprint Designer Flux"
 msgstr "Hyper Blueprint Designer Flux"
@@ -407,6 +432,11 @@ msgstr "Hyper Resource Well Pressurizer"
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,Schematic"
+msgid "Hypermachines"
+msgstr "Hypermachines"
+
+#: Hypermachines.h
+msgctxt "Hypermachines,SettingsCategory"
 msgid "Hypermachines"
 msgstr "Hypermachines"
 

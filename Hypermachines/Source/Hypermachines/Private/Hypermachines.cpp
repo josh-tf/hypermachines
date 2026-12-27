@@ -7,6 +7,7 @@
 // instead runs in batches: every cycle due in a step is done in one go, with slots far over the stack size (research/findings.md).
 #include "Hypermachines.h"
 #include "HypermachinesHologram.h"
+#include "HyperCosts.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Buildables/FGBuildableBlueprintDesigner.h"
 #include "Buildables/FGBuildableFrackingActivator.h"
@@ -1652,6 +1653,7 @@ FText Describe(const FKind &Kind)
     return FText::GetEmpty();
 }
 
+const TCHAR *const CostsKey = TEXT("Hypermachines.Costs"); // session setting: HyperCosts.h
 // The Hyper Blueprint Designers: children of the vanilla Mk.3 with their own size (scripts/make-assets.py sets it and moves the
 // terminal and storage to the new edge). Saving, loading and building blueprints is all the game's own code.
 struct FDesigner
@@ -1714,6 +1716,8 @@ void SetUpDesigners()
             Designer.Name, Info, Times({{TEXT("TemporalProcessor"), 5}, {TEXT("ModularFrameFused"), 10}, {TEXT("TimeCrystal"), 25}}),
             LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Hypermachines/Icons/T_%s_512.T_%s_512"), *Asset, *Asset)));
         CastChecked<UHypermachinesUnlock>(UFGSchematic::GetUnlocks(Node)[0])->Add(Recipe);
+        HyperCosts::Add(Recipe, Times({{TEXT("ModularFrame"), 15}, {TEXT("SteelPlate"), 50}, {TEXT("Cable"), 50}}));
+        HyperCosts::Add(Node, Times({{TEXT("ModularFrame"), 10}, {TEXT("Cable"), 100}}));
     }
 }
 
@@ -1741,6 +1745,25 @@ void SetUp()
         Items({{TEXT("ModularFrameFused"), 25}, {TEXT("DarkMatter"), 50}, {TEXT("PressureConversionCube"), 10}, {TEXT("TemporalProcessor"), 5}}),
         Items({{TEXT("ModularFrameFused"), 50}, {TEXT("DarkMatter"), 100}, {TEXT("SingularityCell"), 10}, {TEXT("TemporalProcessor"), 10}, {TEXT("QuantumOscillator"), 10}}),
         Items({{TEXT("ModularFrameFused"), 50}, {TEXT("DarkMatter"), 200}, {TEXT("SingularityCell"), 20}, {TEXT("TemporalProcessor"), 20}, {TEXT("QuantumOscillator"), 20}}),
+    };
+    // The Early game choice of the costs setting (HyperCosts.h): no part from past Alclad.
+    const TArray<FItemAmount> EarlyResearch[Tiers + 1] = {
+        Items({{TEXT("ModularFrame"), 50}, {TEXT("Motor"), 50}, {TEXT("SteelPlate"), 200}}),
+        Items({{TEXT("ModularFrame"), 100}, {TEXT("Motor"), 100}, {TEXT("SteelPlateReinforced"), 100}}),
+        Items({{TEXT("ModularFrameHeavy"), 25}, {TEXT("Motor"), 100}, {TEXT("SteelPlateReinforced"), 200}}),
+        Items({{TEXT("ModularFrameHeavy"), 50}, {TEXT("Computer"), 50}, {TEXT("Plastic"), 200}}),
+        Items({{TEXT("ModularFrameHeavy"), 50}, {TEXT("Computer"), 100}, {TEXT("AluminumPlate"), 200}}),
+        Items({{TEXT("ModularFrameHeavy"), 100}, {TEXT("Computer"), 100}, {TEXT("AluminumPlate"), 300}}),
+        Items({{TEXT("ModularFrameHeavy"), 100}, {TEXT("Computer"), 200}, {TEXT("AluminumPlate"), 300}, {TEXT("AluminumCasing"), 300}}),
+    };
+    const TArray<FItemAmount> EarlyBuild[Tiers + 1] = {
+        Items({{TEXT("ModularFrame"), 10}, {TEXT("Motor"), 10}, {TEXT("SteelPlate"), 50}}),
+        Items({{TEXT("ModularFrame"), 15}, {TEXT("Motor"), 15}, {TEXT("SteelPlateReinforced"), 30}}),
+        Items({{TEXT("ModularFrameHeavy"), 5}, {TEXT("Motor"), 20}, {TEXT("SteelPlateReinforced"), 50}}),
+        Items({{TEXT("ModularFrameHeavy"), 10}, {TEXT("Computer"), 10}, {TEXT("Plastic"), 50}}),
+        Items({{TEXT("ModularFrameHeavy"), 15}, {TEXT("Computer"), 20}, {TEXT("AluminumPlate"), 50}}),
+        Items({{TEXT("ModularFrameHeavy"), 20}, {TEXT("Computer"), 30}, {TEXT("AluminumPlate"), 100}}),
+        Items({{TEXT("ModularFrameHeavy"), 30}, {TEXT("Computer"), 40}, {TEXT("AluminumPlate"), 100}, {TEXT("AluminumCasing"), 100}}),
     };
     // One research per tier, unlocking that tier of every machine there yet: "the Hyperminer, Hypersmelter and ...". A machine that
     // starts later (FirstResearch) gets its earlier tiers with its first research.
@@ -1817,6 +1840,7 @@ void SetUp()
                                                     "Unlocks Mk.{0} of the {1}: {2} a minute through each machine's busiest belt, or {3} m³ through its busiest pipe."),
                                           FText::AsNumber(Tier + 1), Names, FText::AsNumber(int32(TierRates[Tier])), FText::AsNumber(int32(PipeRates[Tier]))))),
             Research[Tier], Icon(Tier));
+        HyperCosts::Add(Node, EarlyResearch[Tier]);
     }
     if (FProperty *Field = AFGBuildableFactory::StaticClass()->FindPropertyByName(TEXT("mMinimumProducingTime")))
         Field->SetPropertyFlags(CPF_SaveGame); // FHypermachinesHooks::OwnRate
@@ -1849,6 +1873,7 @@ void SetUp()
             // Machines on the same vanilla building (the Packager's) keep to their own rows in the menu.
             Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->Setup(Buildable, Vanilla, Name, Description, .01f * (Tier + 1) + .0001f * (&Machine - Machines().GetData()));
             Recipe->GetDefaultObject<UHypermachinesRecipe>()->Setup(Descriptor, Build[Tier]);
+            HyperCosts::Add(Recipe, EarlyBuild[Tier]);
             if (UHypermachinesUnlock *Unlock = Unlocks[FMath::Max(Tier, Machine.FirstResearch)])
                 Unlock->Add(Recipe);
         }
@@ -1912,11 +1937,23 @@ UHypermachinesGameInstanceModule::UHypermachinesGameInstanceModule()
 
 void UHypermachinesGameInstanceModule::DispatchLifecycleEvent(ELifecyclePhase Phase)
 {
+    if (Phase == ELifecyclePhase::CONSTRUCTION)
+    {
+        // Costs go on in this first phase, before ContentLib's recipe and schematic patches (its Blueprint module applies them in
+        // this same phase, and SML runs C++ modules first). Any later and ours would overwrite them.
+        SetUp();
+        SetUpDesigners();
+    }
+    if (Phase == ELifecyclePhase::INITIALIZATION)
+        SessionSettings.Add(HyperCosts::Create(this, CostsKey, UHypermachinesSettingsCategory::StaticClass(), 0.f,
+            NSLOCTEXT("Hypermachines", "CostsName", "Research and build costs"),
+            NSLOCTEXT("Hypermachines", "CostsTip", "What this mod's research and buildings cost in this save. Applies straight away.\n\nStandard: the normal costs.\n\nEarly game: "
+                                "parts you can make much sooner.\n\nFree: no parts needed. Research is still done in order.\n\nDismantling gives "
+                                "back what a building costs at the time, not what you paid."),
+            {NSLOCTEXT("Hypermachines", "CostsStandard", "Standard"), NSLOCTEXT("Hypermachines", "CostsEarly", "Early game"), NSLOCTEXT("Hypermachines", "CostsFree", "Free")}));
     Super::DispatchLifecycleEvent(Phase);
     if (Phase != ELifecyclePhase::INITIALIZATION)
         return;
-    SetUp();
-    SetUpDesigners();
     FHypermachinesHooks::Install();
 }
 

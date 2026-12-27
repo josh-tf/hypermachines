@@ -11,9 +11,19 @@
 #include "Subsystem/ModSubsystem.h"
 #include "UI/FGInteractWidget.h"
 #include "Unlocks/FGUnlockRecipe.h"
+#include "Settings/FGUserSettingCategory.h"
 #include "Hypermachines.generated.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogHypermachines, Log, All);
+
+/** Heading of the per-save settings (pause menu > Mod Savegame Settings). */
+UCLASS()
+class HYPERMACHINES_API UHypermachinesSettingsCategory : public UFGUserSettingCategory
+{
+    GENERATED_BODY()
+  public:
+    UHypermachinesSettingsCategory() { mDisplayName = NSLOCTEXT("Hypermachines", "SettingsCategory", "Hypermachines"); }
+};
 
 /** Build menu entry; one Blueprint child per building (scripts/make-assets.py). Filled in at startup. */
 UCLASS(Blueprintable)
