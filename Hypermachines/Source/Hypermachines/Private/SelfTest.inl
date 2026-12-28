@@ -923,6 +923,15 @@ struct FHypermachinesSelfTest
         };
         TArray<UClass *> Descriptors, Inline;
         GetDerivedClasses(UHypermachinesDescriptor::StaticClass(), Descriptors);
+        // What is in the Hyper tab, every installed mod's included: turn their settings on to see the order they share.
+        TMap<UClass *, int32> InTab;
+        for (TObjectIterator<UClass> It; It; ++It)
+            if (It->IsChildOf<UFGItemDescriptor>() && !It->HasAnyClassFlags(CLASS_Abstract) && UFGItemDescriptor::GetCategory(*It) == HyperTab())
+                for (const TSubclassOf<UFGCategory> &Section : SectionsOf(*It))
+                    ++InTab.FindOrAdd(Section);
+        InTab.KeySort([](UClass &A, UClass &B) { return UFGCategory::GetMenuPriority(&A) < UFGCategory::GetMenuPriority(&B); });
+        for (const auto &[Section, Entries] : InTab)
+            UE_LOG(LogHypermachines, Display, TEXT("SELFTEST tab %.2f %s: %d"), UFGCategory::GetMenuPriority(Section), *UFGCategory::GetCategoryName(Section).ToString(), Entries);
         PlaceAll(false);
         for (UClass *Descriptor : Descriptors)
             Inline.Add(UFGItemDescriptor::GetCategory(Descriptor));
