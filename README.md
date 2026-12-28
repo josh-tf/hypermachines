@@ -124,7 +124,7 @@ The Flux has no fixed rate. Use a placed one (the interact key) and type a rate:
 | Mk.6 | 120,000/min | 60,000 m³/min | 250× | 100 Singularity Cell, 100 Neural-Quantum Processor, 100 Superposition Oscillator, 250 Fused Modular Frame | 50 Fused Modular Frame, 100 Dark Matter Crystal, 10 Singularity Cell, 10 Neural-Quantum Processor, 10 Superposition Oscillator |
 | Flux | up to 240,000, as you type | up to 60,000 m³ | up to 250× | 200 Singularity Cell, 200 Neural-Quantum Processor, 500 Dark Matter Crystal, 200 Superposition Oscillator | 50 Fused Modular Frame, 200 Dark Matter Crystal, 20 Singularity Cell, 20 Neural-Quantum Processor, 20 Superposition Oscillator |
 
-**Costs.** The save has one more setting, **Research and build costs**, under pause menu > **Mod Savegame Settings**. It applies straight away, to every player:
+**Costs.** Each save has a **Research and build costs** setting, under pause menu > **Mod Savegame Settings**. It applies straight away, to every player:
 
 - **Standard:** the costs above. Changes other mods make to them, such as ContentLib patches, are kept.
 - **Early game:** parts you can make much sooner, in the table below.
@@ -141,6 +141,8 @@ The Flux has no fixed rate. Use a placed one (the interact key) and type a rate:
 | Flux | 100 Heavy Modular Frame, 200 Computer, 300 Alclad Aluminum Sheet, 300 Aluminum Casing | 30 Heavy Modular Frame, 40 Computer, 100 Alclad Aluminum Sheet, 100 Aluminum Casing |
 
 A Blueprint Designer costs 15 Modular Frame, 50 Steel Beam and 50 Cable on Early game, and its research 10 Modular Frame and 100 Cable, times 2, 3, 4 or 6 by size. Dismantling gives back what a building costs at the time, not what you paid.
+
+**Power use.** In the same place, **Power use (%)** sets how much power the machines draw, from 0 to 200% of their normal figures. Generators and power storage stay the same. It is 100% unless you change it, and also applies straight away, to every player. At 0% they draw next to nothing, but still need a power line.
 
 Every machine of a tier costs the same. Byproducts must still be taken away, as in vanilla.
 

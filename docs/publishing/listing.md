@@ -52,6 +52,10 @@ Unlocks through the **Hypermachines** research tree in the MAM, one research per
 
 **Costs too high for where you are?** Each save can switch to **Early game** or **Free** costs with **Research and build costs**, in pause menu > Mod Savegame Settings.
 
+**Too much power, or too little?** **Power use (%)**, in the same place, sets what the machines draw from 0 to 200%.
+
+Prefer one place for them all? Turn on **Show in the Hyper build menu tab** in pause menu > **Mods** > **Hypermachines**. The other Hyper mods share the tab.
+
 ## How it's different
 
 The game finishes at most one production cycle per machine per factory step, so turning up a machine's speed stops working long before these rates. Hypermachines works around that:
