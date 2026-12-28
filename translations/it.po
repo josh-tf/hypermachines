@@ -166,6 +166,16 @@ msgid "Feed it {0} to get {1} on its belt: it fills those first, and the rest go
 msgstr "Confezionamento: con {0} dal nastro ottieni {1}, riempiti per primi; il resto esce dal tubo."
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "Le tue preferenze personali: non cambiano nulla per gli altri giocatori."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigName"
+msgid "Hypermachines"
+msgstr "Hypermachines"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,Constructor"
 msgid "Hyperconstructor"
 msgstr "Hyperconstructor"
@@ -274,6 +284,21 @@ msgstr "Hyper Geothermal Generator"
 msgctxt "Hypermachines,GeothermalInfo"
 msgid "Makes {1} times a vanilla Geothermal Generator's power: {0} MW on average on a normal geyser."
 msgstr "Produce {1} volte l'energia di un generatore geotermico normale: in media {0} MW su un geyser normale."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "Mostra nella scheda Hyper del menu di costruzione"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabTip"
+msgid "Off: each machine sits just after the vanilla building it's based on.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "Disattivato: ogni macchina sta subito dopo l'edificio del gioco su cui si basa.\n\nAttivato: passano nella propria scheda Hyper, condivisa con le altre mod Hyper se installate."
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,ListLast"

@@ -912,6 +912,31 @@ struct FHypermachinesSelfTest
 
 #include "MergerRepro.inl"
 
+    /** The Hyper tab setting: every machine and designer moves there and back, and keeps its vanilla section. */
+    static void Menu(const UWorld *World)
+    {
+        Check(TabSetting(World->GetGameInstance()) != nullptr, TEXT("menu: the Hyper tab setting is in the mod's settings"));
+        const auto SectionsOf = [](UClass *Of) {
+            TArray<TSubclassOf<UFGCategory>> Out;
+            UFGItemDescriptor::GetSubCategories(Of, Out);
+            return Out;
+        };
+        TArray<UClass *> Descriptors, Inline;
+        GetDerivedClasses(UHypermachinesDescriptor::StaticClass(), Descriptors);
+        PlaceAll(false);
+        for (UClass *Descriptor : Descriptors)
+            Inline.Add(UFGItemDescriptor::GetCategory(Descriptor));
+        int32 Moved = 0, Back = 0, Sections = 0;
+        PlaceAll(true);
+        for (UClass *Descriptor : Descriptors)
+            Moved += UFGItemDescriptor::GetCategory(Descriptor) == HyperTab(), Sections += !SectionsOf(Descriptor).IsEmpty();
+        PlaceAll(false);
+        for (int32 I = 0; I < Descriptors.Num(); ++I)
+            Back += Inline[I] && Inline[I] != HyperTab() && UFGItemDescriptor::GetCategory(Descriptors[I]) == Inline[I];
+        const int32 Want = (Tiers + 1) * Machines().Num() + Designers().Num();
+        Check(Moved == Want && Back == Want && Sections == Want, FString::Printf(TEXT("menu: %d of %d into %s, %d with a section, %d back"), Moved, Want, *GetNameSafe(HyperTab()), Sections, Back));
+    }
+
     static void Run(AHypermachinesSubsystem *Store)
     {
         if (FParse::Param(FCommandLine::Get(), TEXT("MergerRepro"))) // instead of the checks; needs Hyperbelt
@@ -938,6 +963,7 @@ struct FHypermachinesSelfTest
         Rigs.Reset(), Gens.Reset(), Sinks.Reset(), Batteries.Reset(), Idles.Reset(); // from an earlier world
         CheckTyping();
         Research(World);
+        Menu(World);
         HyperCosts::Test(World, CostsKey, (Tiers + 1) * (Machines().Num() + 1) + 2 * Designers().Num(), [](bool bPass, const FString &What) { Check(bPass, What); });
         TSubclassOf<UFGRecipe> Ingot = LoadClass<UFGRecipe>(nullptr, TEXT("/Game/FactoryGame/Recipes/Smelter/Recipe_IngotIron.Recipe_IngotIron_C"));
         UClass *Ore = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/Game/FactoryGame/Resource/RawResources/OreIron/Desc_OreIron.Desc_OreIron_C"));

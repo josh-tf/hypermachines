@@ -166,6 +166,16 @@ msgid "Feed it {0} to get {1} on its belt: it fills those first, and the rest go
 msgstr "Фасування: подайте на конвеєр «{0}», щоб отримати «{1}»; спершу заповнюється тара, решта йде в трубу."
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "Налаштування лише для вашої гри; на інших гравців вони не впливають."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigName"
+msgid "Hypermachines"
+msgstr "Hypermachines"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,Constructor"
 msgid "Hyperconstructor"
 msgstr "Hyperconstructor"
@@ -274,6 +284,21 @@ msgstr "Hyper Geothermal Generator"
 msgctxt "Hypermachines,GeothermalInfo"
 msgid "Makes {1} times a vanilla Geothermal Generator's power: {0} MW on average on a normal geyser."
 msgstr "Виробляє в {1} разів більше енергії, ніж звичайна геотермальна електростанція: у середньому {0} МВт на звичайному гейзері."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "Показувати на вкладці Hyper у меню будівництва"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabTip"
+msgid "Off: each machine sits just after the vanilla building it's based on.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "Вимкнено: кожна машина розташована одразу після будівлі з гри, на якій вона заснована.\n\nУвімкнено: вони переходять на окрему вкладку Hyper, спільну з іншими модами Hyper, якщо ті встановлені."
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,ListLast"

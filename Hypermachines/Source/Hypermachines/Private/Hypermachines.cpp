@@ -26,6 +26,10 @@
 #include "FGPipeConnectionComponent.h"
 #include "FGPipeConnectionFactory.h"
 #include "FGPipeSubsystem.h"
+#include "Configuration/ConfigManager.h"
+#include "Configuration/Properties/ConfigPropertyBool.h"
+#include "Configuration/Properties/ConfigPropertySection.h"
+#include "Configuration/Properties/WidgetExtension/CP_Section.h"
 #include "Curves/CurveFloat.h"
 #include "FGPowerCircuit.h"
 #include "FGPowerInfoComponent.h"
@@ -60,8 +64,10 @@
 #include "Styling/CoreStyle.h"
 #include "Subsystem/SubsystemActorManager.h"
 #include "UI/FGGameUI.h"
+#include "UObject/ConstructorHelpers.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectArray.h"
+#include "UObject/UObjectHash.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -1903,6 +1909,32 @@ void SetUp()
         }
     UE_LOG(LogHypermachines, Display, TEXT("%d Hypermachines set up"), Kinds.Num());
 }
+
+const TCHAR *const TabKey = TEXT("HyperTab");
+/** The first of these that is loaded, so every installed Hyper mod lands in the same tab. The others don't know ours, so it is last. */
+UClass *HyperTab()
+{
+    for (const TCHAR *Path : {TEXT("/Script/Hyperbelt.HyperbeltHyperCategory"), TEXT("/Script/Hyperpipes.HyperpipesHyperCategory"), TEXT("/Script/Hyperspawner.HyperspawnerHyperCategory"),
+                              TEXT("/Script/Hyperdepot.HyperdepotHyperCategory"), TEXT("/Script/Hypermonitors.HypermonitorsHyperCategory"), TEXT("/Script/Hyperdrones.HyperdronesHyperCategory")})
+        if (UClass *Tab = FindObject<UClass>(nullptr, Path))
+            return Tab;
+    return UHypermachinesHyperCategory::StaticClass();
+}
+UConfigPropertyBool *TabSetting(const UGameInstance *Instance)
+{
+    auto *Manager = Instance ? Instance->GetSubsystem<UConfigManager>() : nullptr;
+    auto *Root = Manager ? Manager->GetConfigurationRootSection(FConfigId{TEXT("Hypermachines"), FString()}) : nullptr;
+    auto *Found = Root ? Root->SectionProperties.Find(TabKey) : nullptr;
+    return Found ? Cast<UConfigPropertyBool>(*Found) : nullptr;
+}
+/** Every machine and Blueprint Designer into the Hyper tab, or back beside the vanilla ones. */
+void PlaceAll(bool bInTab)
+{
+    TArray<UClass *> Descriptors;
+    GetDerivedClasses(UHypermachinesDescriptor::StaticClass(), Descriptors);
+    for (UClass *Descriptor : Descriptors)
+        Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->PlaceInMenu(bInTab);
+}
 } // namespace
 
 void UHypermachinesDescriptor::Setup(UClass *Buildable, UClass *VanillaDescriptor, const FText &Name, const FText &Description, float Order)
@@ -1922,6 +1954,46 @@ void UHypermachinesDescriptor::Setup(UClass *Buildable, UClass *VanillaDescripto
                 Property->CopyCompleteValue_InContainer(this, VanillaDescriptor->GetDefaultObject());
         }
     mMenuPriority += Order;
+    InlineCategory = mCategory;
+}
+
+void UHypermachinesDescriptor::PlaceInMenu(bool bInHyperTab)
+{
+    if (InlineCategory)
+        mCategory = bInHyperTab ? HyperTab() : InlineCategory.Get();
+}
+
+UHypermachinesHyperCategory::UHypermachinesHyperCategory()
+{
+    mDisplayName = NSLOCTEXT("Hypermachines", "HyperTab", "Hyper");
+    mMenuPriority = 3.5f; // between Logistics (3) and Organization (4), as the other mods'
+    if (auto *Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Hypermachines/Icons/T_HyperCategory_128.T_HyperCategory_128"), nullptr, LOAD_NoWarn))
+    {
+        Texture->AddToRoot(); // the garbage collector doesn't follow class defaults
+        mCategoryIcon = FSlateImageBrush(Texture, FVector2D(128, 128));
+    }
+}
+
+UHypermachinesConfig::UHypermachinesConfig()
+{
+    ConfigId = FConfigId{TEXT("Hypermachines"), FString()};
+    DisplayName = NSLOCTEXT("Hypermachines", "ConfigName", "Hypermachines");
+    Description = NSLOCTEXT("Hypermachines", "ConfigDescription", "Your own game's preferences; they change nothing for other players.");
+    // As Hypermonitors: SML only draws its Blueprint property classes, and only saves what the section owns.
+    static ConstructorHelpers::FClassFinder<UConfigPropertySection> SectionClass(TEXT("/SML/Interface/UI/Menu/Mods/ConfigProperties/BP_ConfigPropertySection"));
+    static ConstructorHelpers::FClassFinder<UConfigPropertyBool> BoolClass(TEXT("/SML/Interface/UI/Menu/Mods/ConfigProperties/BP_ConfigPropertyBool"));
+    auto *Section = Cast<UConfigPropertySection>(CreateDefaultSubobject(TEXT("RootSection"), UConfigPropertySection::StaticClass(),
+                                                                         SectionClass.Succeeded() ? SectionClass.Class.Get() : UConfigPropertySection::StaticClass(), true, false));
+    if (auto *Layout = Cast<UCP_Section>(Section))
+        Layout->WidgetType = ECP_SectionWidgetType::CPS_Vertical;
+    auto *Tab = NewObject<UConfigPropertyBool>(Section, BoolClass.Succeeded() ? BoolClass.Class.Get() : UConfigPropertyBool::StaticClass(), TEXT("HyperTab"),
+                                               Section->GetMaskedFlags(RF_PropagateToSubObjects));
+    Tab->DisplayName = NSLOCTEXT("Hypermachines", "HyperTabName", "Show in the Hyper build menu tab");
+    Tab->Tooltip = NSLOCTEXT("Hypermachines", "HyperTabTip",
+                             "Off: each machine sits just after the vanilla building it's based on.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed.");
+    Tab->DefaultValue = Tab->Value = false;
+    Section->SectionProperties.Add(TabKey, Tab);
+    RootSection = Section;
 }
 
 UHypermachinesRecipe::UHypermachinesRecipe()
@@ -1956,7 +2028,16 @@ void UHypermachinesResearch::Setup(const FText &Name, const FText &Description, 
 UHypermachinesGameInstanceModule::UHypermachinesGameInstanceModule()
 {
     bRootModule = true;
+    ModConfigurations.Add(UHypermachinesConfig::StaticClass());
     RemoteCallObjects.Add(UHypermachinesRemoteCallObject::StaticClass());
+}
+
+void UHypermachinesGameInstanceModule::PlaceInMenu()
+{
+    const UConfigPropertyBool *Setting = TabSetting(GetGameInstance());
+    const bool bInTab = Setting && Setting->Value;
+    PlaceAll(bInTab);
+    UE_LOG(LogHypermachines, Display, TEXT("Build menu: %s (tab %s)"), bInTab ? TEXT("Hyper tab") : TEXT("inline"), *GetNameSafe(HyperTab()));
 }
 
 void UHypermachinesGameInstanceModule::DispatchLifecycleEvent(ELifecyclePhase Phase)
@@ -1976,9 +2057,14 @@ void UHypermachinesGameInstanceModule::DispatchLifecycleEvent(ELifecyclePhase Ph
                                 "back what a building costs at the time, not what you paid."),
             {NSLOCTEXT("Hypermachines", "CostsStandard", "Standard"), NSLOCTEXT("Hypermachines", "CostsEarly", "Early game"), NSLOCTEXT("Hypermachines", "CostsFree", "Free")}));
     Super::DispatchLifecycleEvent(Phase);
-    if (Phase != ELifecyclePhase::INITIALIZATION)
+    if (Phase == ELifecyclePhase::INITIALIZATION)
+        FHypermachinesHooks::Install();
+    if (Phase != ELifecyclePhase::POST_INITIALIZATION)
         return;
-    FHypermachinesHooks::Install();
+    // Every mod's tab class exists by now, so HyperTab() picks the same one in all of them.
+    if (auto *Tab = TabSetting(GetGameInstance()))
+        Tab->OnPropertyValueChanged.AddUniqueDynamic(this, &UHypermachinesGameInstanceModule::PlaceInMenu);
+    PlaceInMenu();
 }
 
 UHypermachinesWorldModule::UHypermachinesWorldModule()
@@ -2056,6 +2142,7 @@ double ParseRate(const FString &Typed)
 #if HYPERMACHINES_SELFTEST
 #include "SelfTest.inl"
 #include "DesignerSelfTest.inl"
+#include "TickSelfTest.inl"
 #endif
 
 AHypermachinesSubsystem::AHypermachinesSubsystem()
@@ -2080,6 +2167,8 @@ void AHypermachinesSubsystem::BeginPlay()
     static FTimerHandle TestTimer;
     if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("DesignerSelfTest"))) // instead of the machines' checks
         FHypermachinesDesignerSelfTest::Start(GetWorld());
+    else if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("TickSelfTest")))
+        GetWorldTimerManager().SetTimer(TestTimer, FTimerDelegate::CreateWeakLambda(this, [this] { FHypermachinesTickSelfTest::Run(this); }), 20.f, false);
     else if (HasAuthority())
         GetWorldTimerManager().SetTimer(TestTimer, FTimerDelegate::CreateWeakLambda(this, [this] { FHypermachinesSelfTest::Run(this); }), 20.f, false);
 #endif

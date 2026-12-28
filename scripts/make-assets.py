@@ -408,4 +408,5 @@ for name in [machine + tier for machine in MACHINES for tier in TIERS] + list(DE
     save(descriptor)
     if unreal.get_default_object(descriptor.generated_class()).get_editor_property("mSmallIcon") is None:
         raise RuntimeError("Desc_%s did not keep its icon" % name)
+ui_icon("HyperCategory_128")  # the shared Hyper build menu tab: keep the mods' copies alike
 unreal.log("Hypermachines: classes, research tree, models and icons created")
