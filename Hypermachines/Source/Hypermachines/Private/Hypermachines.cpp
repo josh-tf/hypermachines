@@ -6,6 +6,7 @@
 // already finish several, so a Hyperminer just gets more items per cycle and a shorter cycle. A manufacturer (Hypersmelter and the rest)
 // instead runs in batches: every cycle due in a step is done in one go, with slots far over the stack size (research/findings.md).
 #include "Hypermachines.h"
+#include "Algo/IndexOf.h"
 #include "HypermachinesHologram.h"
 #include "HyperCosts.h"
 #include "Brushes/SlateColorBrush.h"
@@ -1722,6 +1723,34 @@ const TArray<FDesigner> &Designers()
                                           {TEXT("HyperblueprintDesignerFlux"), 24, 6, NSLOCTEXT("Hypermachines", "DesignerFlux", "Hyper Blueprint Designer Flux")}};
     return All;
 }
+/** Our sections' order in the build menu, by machine; the Hyper tab has them from 20 (the other mods' order is in Hyperbelt's 1 and 2,
+ *  Hyperpipes' 3 and 3.5, Hyperstorage's 10 and 11, Hyperdepot's 12, Hyperdrones' 50 and 51, Hypermonitors' 60, Hyperspawner's 80). */
+const TCHAR *const MenuOrder[] = {
+    TEXT("Hyperminer"), TEXT("HyperWaterExtractor"), TEXT("HyperOilExtractor"), TEXT("HyperResourceWellPressurizer"), TEXT("HyperWaterCollector"), TEXT("HyperNitrogenCollector"),
+    TEXT("Hypersmelter"), TEXT("Hyperfoundry"),
+    TEXT("Hyperconstructor"), TEXT("Hyperassembler"), TEXT("Hypermanufacturer"), TEXT("Hyperpackager"), TEXT("Hyperrefinery"), TEXT("Hyperblender"), TEXT("HyperParticleAccelerator"),
+    TEXT("Hyperconverter"), TEXT("HyperQuantumEncoder"),
+    TEXT("HyperCoalGenerator"), TEXT("HyperFuelGenerator"), TEXT("HyperGeothermalGenerator"), TEXT("HyperNuclearPowerPlant"), TEXT("HyperPowerStorage")};
+constexpr float SinkSection = 70.f, DesignerSection = 71.f; // after the monitors, before the spawners
+
+/** Section_<Asset>, set up to follow the section of Beside, a vanilla descriptor. */
+UClass *SetUpSection(const FString &Asset, UClass *Beside, const FText &Machine, bool bAlone, float InHyperTab)
+{
+    UClass *Class = Load(TEXT("Section_") + Asset);
+    TArray<TSubclassOf<UFGCategory>> Vanilla;
+    if (Beside)
+        UFGItemDescriptor::GetSubCategories(Beside, Vanilla);
+    if (!Class || Vanilla.IsEmpty() || !Vanilla[0])
+    {
+        UE_LOG(LogHypermachines, Error, TEXT("No build menu section for %s"), *Asset);
+        return nullptr;
+    }
+    Class->AddToRoot();
+    const int32 Order = Algo::IndexOfByPredicate(MenuOrder, [&](const TCHAR *Name) { return Asset == Name; });
+    Class->GetDefaultObject<UHypermachinesSection>()->Setup(Vanilla[0], Machine, bAlone, Order, InHyperTab > 0.f ? InHyperTab : 20.f + Order);
+    return Class;
+}
+
 UClass *LoadResearch(const FDesigner &Designer) { return Load(FString(TEXT("Research_")) + Designer.Asset); }
 
 void SetUpDesigners()
@@ -1733,6 +1762,7 @@ void SetUpDesigners()
     if (Limit && Limit->GetInt() < Room)
         Limit->Set(Room);
     UClass *Vanilla = LoadClass<UObject>(nullptr, *FString::Printf(TEXT("%sBlueprintDesigner/Desc_BlueprintDesigner_MK3.Desc_BlueprintDesigner_MK3_C"), VanillaFactory));
+    UClass *Section = SetUpSection(TEXT("HyperblueprintDesigner"), Vanilla, FText::GetEmpty(), false, DesignerSection);
     for (const FDesigner &Designer : Designers())
     {
         const FString Asset = Designer.Asset;
@@ -1754,6 +1784,7 @@ void SetUpDesigners()
             if (!CastChecked<AFGBuildable>(Defaults)->GetBuildableSparseData())
                 Sparse->CopyCompleteValue_InContainer(Defaults, Buildable->GetSuperClass()->GetDefaultObject());
         Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->Setup(Buildable, Vanilla, Designer.Name, Info, .01f * Designer.Cost);
+        Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->File(Section, Vanilla, false);
         const auto Times = [&](std::initializer_list<TPair<const TCHAR *, int32>> List) {
             TArray<FItemAmount> Cost = Items(List);
             for (FItemAmount &Item : Cost)
@@ -1896,6 +1927,13 @@ void SetUp()
     if (FProperty *Field = AFGBuildableFactory::StaticClass()->FindPropertyByName(TEXT("mMinimumProducingTime")))
         Field->SetPropertyFlags(CPF_SaveGame); // FHypermachinesHooks::OwnRate
     for (const FMachine &Machine : Machines())
+    {
+        // The collectors are built on the Packager but fetch fluids, so they go with the extractors.
+        const bool bCollector = Machine.Kind == EMachine::Collector;
+        const TCHAR *Folder = bCollector ? TEXT("WaterPump") : Machine.Folder, *Entry = !bCollector && Machine.Building ? Machine.Building : Folder;
+        UClass *Beside = LoadClass<UObject>(nullptr, *FString::Printf(TEXT("%s%s/Desc_%s.Desc_%s_C"), VanillaFactory, Folder, Entry, Entry));
+        const bool bSink = Machine.Kind == EMachine::Sink;
+        UClass *Section = SetUpSection(Machine.Asset, Beside, Machine.Name, Machine.Kind == EMachine::Storage, bSink ? SinkSection : 0.f); // the game keeps power storage under Power Poles
         for (int32 Tier = 0; Tier <= Tiers; ++Tier)
         {
             const FString Asset = FString(Machine.Asset) + TierSuffix(Tier);
@@ -1921,13 +1959,14 @@ void SetUp()
             const FText Name = KindName(Kind), Description = Describe(Kind);
             SetText(Buildable->GetDefaultObject(), TEXT("mDisplayName"), Name);
             SetText(Buildable->GetDefaultObject(), TEXT("mDescription"), Description);
-            // Machines on the same vanilla building (the Packager's) keep to their own rows in the menu.
-            Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->Setup(Buildable, Vanilla, Name, Description, .01f * (Tier + 1) + .0001f * (&Machine - Machines().GetData()));
+            Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->Setup(Buildable, Vanilla, Name, Description, .01f * (Tier + 1));
+            Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->File(Section, Beside, !bSink);
             Recipe->GetDefaultObject<UHypermachinesRecipe>()->Setup(Descriptor, Build[Tier]);
             HyperCosts::Add(Recipe, EarlyBuild[Tier]);
             if (UHypermachinesUnlock *Unlock = Unlocks[FMath::Max(Tier, Machine.FirstResearch)])
                 Unlock->Add(Recipe);
         }
+    }
     UE_LOG(LogHypermachines, Display, TEXT("%d Hypermachines set up"), Kinds.Num());
 }
 
@@ -1955,6 +1994,10 @@ void PlaceAll(bool bInTab)
     GetDerivedClasses(UHypermachinesDescriptor::StaticClass(), Descriptors);
     for (UClass *Descriptor : Descriptors)
         Descriptor->GetDefaultObject<UHypermachinesDescriptor>()->PlaceInMenu(bInTab);
+    TArray<UClass *> Sections;
+    GetDerivedClasses(UHypermachinesSection::StaticClass(), Sections);
+    for (UClass *Section : Sections)
+        Section->GetDefaultObject<UHypermachinesSection>()->Place(bInTab);
 }
 } // namespace
 
@@ -1976,12 +2019,38 @@ void UHypermachinesDescriptor::Setup(UClass *Buildable, UClass *VanillaDescripto
         }
     mMenuPriority += Order;
     InlineCategory = mCategory;
+    InlineSections = mSubCategories;
+}
+
+void UHypermachinesDescriptor::File(TSubclassOf<UFGCategory> InSection, UClass *Beside, bool bOwnInline)
+{
+    if (!InSection || !Beside)
+        return;
+    Section = InSection;
+    InlineCategory = mCategory = UFGItemDescriptor::GetCategory(Beside);
+    if (bOwnInline)
+        InlineSections = mSubCategories = {InSection};
 }
 
 void UHypermachinesDescriptor::PlaceInMenu(bool bInHyperTab)
 {
-    if (InlineCategory)
-        mCategory = bInHyperTab ? HyperTab() : InlineCategory.Get();
+    if (!InlineCategory)
+        return;
+    mCategory = bInHyperTab ? HyperTab() : InlineCategory.Get();
+    if (bInHyperTab && Section)
+        mSubCategories = {Section};
+    else
+        mSubCategories = InlineSections;
+}
+
+void UHypermachinesSection::Setup(TSubclassOf<UFGCategory> Vanilla, const FText &Machine, bool bAlone, int32 Order, float InHyperTab)
+{
+    const UFGCategory *Game = Vanilla.GetDefaultObject();
+    mDisplayName = bAlone ? Machine : Machine.IsEmpty() ? Game->GetCategoryNameFromInstance() : FText::Format(INVTEXT("{0} ({1})"), Game->GetCategoryNameFromInstance(), Machine);
+    // The menu sorts sections by priority, lowest first. Vanilla's are whole numbers in these tabs, so ours follow theirs.
+    InlinePriority = Game->GetMenuPriorityFromInstance() + .01f * (Order + 1);
+    TabPriority = InHyperTab;
+    Place(false);
 }
 
 UHypermachinesHyperCategory::UHypermachinesHyperCategory()

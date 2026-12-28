@@ -109,7 +109,7 @@ The Flux has no fixed rate. Use a placed one (the interact key) and type a rate:
 ## Get started
 
 1. Research the **Hypermachines** tree in the MAM, one tier at a time. Each research unlocks that tier of every machine.
-2. Build them from the build menu: each one sits just after the vanilla building it's based on. Prefer them in one place? Pause menu > **Mods** > **Hypermachines** > **Show in the Hyper build menu tab** moves them to their own **Hyper** tab, shared with the other Hyper mods when installed.
+2. Build them from the build menu: each machine has its own section, after the game's (**Manufacturers (Hyperconstructor)**, for example). Prefer them in one place? Pause menu > **Mods** > **Hypermachines** > **Show in the Hyper build menu tab** moves them to their own **Hyper** tab, shared with the other Hyper mods when installed.
 3. Feed them with belts and pipes that keep up, such as **[Hyperbelt](https://github.com/josh-tf/hyperbelt)** and **[Hyperpipes](https://github.com/josh-tf/hyperpipes)** of the same tier.
 
 **Upgrading.** Aim a Hypermachine at another tier of the same machine, or at the vanilla building it's based on, and build it right there. It keeps its belts, pipes, power, recipe, contents and standby, and you get the old one's parts back. Somersloops stay where the new tier takes them, and a battery keeps its charge. What doesn't fit comes back to you with the parts.

@@ -912,7 +912,7 @@ struct FHypermachinesSelfTest
 
 #include "MergerRepro.inl"
 
-    /** The Hyper tab setting: every machine and designer moves there and back, and keeps its vanilla section. */
+    /** The Hyper tab setting: every machine and designer moves there and back, each machine in a section of its own. */
     static void Menu(const UWorld *World)
     {
         Check(TabSetting(World->GetGameInstance()) != nullptr, TEXT("menu: the Hyper tab setting is in the mod's settings"));
@@ -923,6 +923,15 @@ struct FHypermachinesSelfTest
         };
         TArray<UClass *> Descriptors, Inline;
         GetDerivedClasses(UHypermachinesDescriptor::StaticClass(), Descriptors);
+        // What is in the Hyper tab, every installed mod's included: turn their settings on to see the order they share.
+        TMap<UClass *, int32> InTab;
+        for (TObjectIterator<UClass> It; It; ++It)
+            if (It->IsChildOf<UFGItemDescriptor>() && !It->HasAnyClassFlags(CLASS_Abstract) && UFGItemDescriptor::GetCategory(*It) == HyperTab())
+                for (const TSubclassOf<UFGCategory> &Section : SectionsOf(*It))
+                    ++InTab.FindOrAdd(Section);
+        InTab.KeySort([](UClass &A, UClass &B) { return UFGCategory::GetMenuPriority(&A) < UFGCategory::GetMenuPriority(&B); });
+        for (const auto &[Section, Entries] : InTab)
+            UE_LOG(LogHypermachines, Display, TEXT("SELFTEST tab %.2f %s: %d"), UFGCategory::GetMenuPriority(Section), *UFGCategory::GetCategoryName(Section).ToString(), Entries);
         PlaceAll(false);
         for (UClass *Descriptor : Descriptors)
             Inline.Add(UFGItemDescriptor::GetCategory(Descriptor));
@@ -930,7 +939,24 @@ struct FHypermachinesSelfTest
         PlaceAll(true);
         for (UClass *Descriptor : Descriptors)
             Moved += UFGItemDescriptor::GetCategory(Descriptor) == HyperTab(), Sections += !SectionsOf(Descriptor).IsEmpty();
+        // Every tier of a machine in the machine's own section, and the sections in the agreed order.
+        float Last = 0.f;
+        int32 Own = 0;
+        const auto Filed = [&](const TCHAR *Machine) {
+            for (int32 Tier = 0; Tier <= Tiers; ++Tier)
+                if (SectionsOf(Load(FString(TEXT("Desc_")) + Machine + TierSuffix(Tier))) != TArray<TSubclassOf<UFGCategory>>{Load(FString(TEXT("Section_")) + Machine)})
+                    return false;
+            const float Is = UFGCategory::GetMenuPriority(Load(FString(TEXT("Section_")) + Machine));
+            const bool bAfter = Is > Last;
+            Last = Is;
+            return bAfter;
+        };
+        for (const TCHAR *Machine : MenuOrder)
+            Own += Filed(Machine);
+        Check(Own == Machines().Num() - 1 && Filed(TEXT("HyperAwesomeSink")), FString::Printf(TEXT("menu: %d of %d machines in their own section, in order"), Own, Machines().Num() - 1));
         PlaceAll(false);
+        for (UClass *Section : {Load(TEXT("Section_Hyperconstructor")), Load(TEXT("Section_HyperWaterCollector")), Load(TEXT("Section_HyperPowerStorage"))})
+            UE_LOG(LogHypermachines, Display, TEXT("SELFTEST section %s at %.2f"), *UFGCategory::GetCategoryName(Section).ToString(), UFGCategory::GetMenuPriority(Section));
         for (int32 I = 0; I < Descriptors.Num(); ++I)
             Back += Inline[I] && Inline[I] != HyperTab() && UFGItemDescriptor::GetCategory(Descriptors[I]) == Inline[I];
         const int32 Want = (Tiers + 1) * Machines().Num() + Designers().Num();

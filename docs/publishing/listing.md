@@ -67,7 +67,7 @@ The game finishes at most one production cycle per machine per factory step, so 
 ## Quick start
 
 1. Research **Hypermachines Mk.1** in the MAM. It unlocks Mk.1 of every machine.
-2. Build them from the build menu: each sits just after the vanilla building it's based on.
+2. Build them from the build menu: each machine has its own section, after the game's.
 3. Feed them with belts and pipes that keep up, such as **Hyperbelt** and **Hyperpipes** of the same tier.
 
 **Upgrading.** Aim a Hypermachine at another tier of the same machine, or at the vanilla building it's based on, and build it right there. It keeps its belts, pipes, power, recipe, contents and standby, and you get the old one's parts back. Somersloops stay where the new tier takes them, and a battery keeps its charge. What doesn't fit comes back to you with the parts.

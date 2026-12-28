@@ -13,7 +13,7 @@ from pathlib import Path
 import unreal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from machines import DESIGNERS, MACHINES, TIERS, VANILLA_DESIGNER, designer_frame  # noqa: E402
+from machines import DESIGNERS, MACHINES, TIERS, VANILLA_DESIGNER, designer_frame, sections  # noqa: E402
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 base = "/Game/FactoryGame/Buildable/Factory/"
@@ -39,6 +39,9 @@ for name, machine in MACHINES.items():
         blueprint("Build_" + name + tier, parent_class)
         blueprint("Desc_" + name + tier, unreal.load_class(None, "/Script/Hypermachines.HypermachinesDescriptor"))
         blueprint("Recipe_" + name + tier, unreal.load_class(None, "/Script/Hypermachines.HypermachinesRecipe"))
+
+for name in sections():
+    blueprint(name, unreal.load_class(None, "/Script/Hypermachines.HypermachinesSection"))
 
 # The Blueprint Designers: the vanilla Mk.3 with another size, and what stands outside its front (-Y) edge moved to the new one.
 TILE = 800

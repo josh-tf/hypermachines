@@ -139,7 +139,8 @@ the bounds check against `assets/bounds.json`, `:167-183`), and the icons (`:244
 
 - Build menu placement is at runtime, not here: `UHypermachinesDescriptor::Setup` (`.cpp:1127-1144`) copies `mCategory`,
   `mSubCategories`, `mMenuPriority` and the vanilla icons from `<Folder>/Desc_<Folder>`, then adds `.01 × (tier + 1)` to the
-  priority, so the tiers sit just after the vanilla building.
+  priority, which orders the tiers. Each machine has a build menu section of its own (`Section_<name>`, a Blueprint of
+  `UHypermachinesSection`), filed after the vanilla one by `File`: add the machine to `MenuOrder` in `Hypermachines.cpp`.
 - MAM research is also at runtime (`.cpp:1120-1121`); `make-assets.py` only makes the seven `Research_Hypermachines<Tier>`
   and the tree (`:41-81`).
 - It runs only inside `build.sh` (`:132-133`), writing into the shared `sml-project/Mods/Hypermachines`, so it can't be
