@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Configuration/ModConfiguration.h"
 #include "FGBuildCategory.h"
+#include "FGBuildSubCategory.h"
 #include "FGRecipe.h"
 #include "FGRemoteCallObject.h"
 #include "FGSaveInterface.h"
@@ -27,6 +28,21 @@ class HYPERMACHINES_API UHypermachinesSettingsCategory : public UFGUserSettingCa
     UHypermachinesSettingsCategory() { mDisplayName = NSLOCTEXT("Hypermachines", "SettingsCategory", "Hypermachines"); }
 };
 
+/** A build menu section of ours, one Blueprint child per machine (scripts/make-assets.py), as the menu tells sections apart by
+ *  class. Named after the vanilla section it follows: "Manufacturers (Hyperconstructor)". */
+UCLASS(Blueprintable)
+class HYPERMACHINES_API UHypermachinesSection : public UFGBuildSubCategory
+{
+    GENERATED_BODY()
+  public:
+    /** Order: its place among our sections, both after the vanilla one and in the Hyper tab. An empty Machine leaves the vanilla name; bAlone leaves it out. */
+    void Setup(TSubclassOf<UFGCategory> Vanilla, const FText &Machine, bool bAlone, int32 Order, float InHyperTab);
+    void Place(bool bInHyperTab) { mMenuPriority = bInHyperTab ? TabPriority : InlinePriority; }
+
+  private:
+    float InlinePriority = 0.f, TabPriority = 0.f;
+};
+
 /** Build menu entry; one Blueprint child per building (scripts/make-assets.py). Filled in at startup. */
 UCLASS(Blueprintable)
 class HYPERMACHINES_API UHypermachinesDescriptor : public UFGBuildingDescriptor
@@ -35,12 +51,18 @@ class HYPERMACHINES_API UHypermachinesDescriptor : public UFGBuildingDescriptor
   public:
     /** Named ours, placed just after the vanilla building it is built on, with its icons. */
     void Setup(UClass *Buildable, UClass *VanillaDescriptor, const FText &Name, const FText &Description, float Order);
-    /** In the Hyper tab, or in the vanilla building's. Its section is the vanilla one in both. */
+    /** Files it in Section, in the tab of Beside (a vanilla descriptor). bOwnInline: outside the Hyper tab too, not in Beside's section. */
+    void File(TSubclassOf<UFGCategory> InSection, UClass *Beside, bool bOwnInline);
+    /** In the Hyper tab, or in the vanilla building's. */
     void PlaceInMenu(bool bInHyperTab);
 
   private:
     UPROPERTY()
     TSubclassOf<UFGCategory> InlineCategory;
+    UPROPERTY()
+    TSubclassOf<UFGCategory> Section;
+    UPROPERTY()
+    TArray<TSubclassOf<UFGCategory>> InlineSections;
 };
 
 /** The shared "Hyper" build menu tab. The other Hyper mods define the same one; all use the first one loaded (HyperTab in

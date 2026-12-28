@@ -178,10 +178,15 @@ def designer_frame(tiles, held=0):
     return parts
 
 
+def sections():
+    """The build menu sections: one a machine, and one for the designers."""
+    return ["Section_" + name for name in [*MACHINES, "HyperblueprintDesigner"]]
+
+
 def assets():
     """Every generated building asset's name, as build.sh checks them."""
     return ["%s_%s%s" % (kind, name, tier) for kind in ("Build", "Desc", "Recipe") for name in MACHINES for tier in TIERS] + \
-        ["%s_%s" % (kind, name) for kind in ("Build", "Desc", "Recipe", "Research") for name in DESIGNERS]
+        ["%s_%s" % (kind, name) for kind in ("Build", "Desc", "Recipe", "Research") for name in DESIGNERS] + sections()
 
 
 if __name__ == "__main__":
