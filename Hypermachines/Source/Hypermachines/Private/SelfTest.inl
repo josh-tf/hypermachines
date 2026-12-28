@@ -1991,6 +1991,70 @@ struct FHypermachinesSelfTest
         }
     }
 
+    /** The power setting: every built machine, the build menu and the grid follow it, one built at 0% included, and all come back exactly. */
+    static void CheckPowerUse(UWorld *World)
+    {
+        AHypermachinesSubsystem *Subsystem = Store(World);
+        const auto Choose = [&](float Percent) {
+            World->GetSubsystem<USessionSettingsManager>()->ForceSetOptionValue(PowerKey, Percent == 200.f ? FVariant(double(Percent)) : FVariant(Percent), World); // either number type
+            Subsystem->Tick(0.f);
+        };
+        Choose(100.f);
+        TArray<TPair<AFGBuildableFactory *, float>> Before; // each built machine, and each tier's class default (the build menu)
+        TArray<TPair<const AFGBuildableGenerator *, float>> Made;
+        for (const auto &[Class, Kind] : Kinds)
+            if (auto *Default = Class->GetDefaultObject<AFGBuildableFactory>(); Kind.Draws())
+                Before.Add({Default, Default->GetDefaultProducingPowerConsumption()});
+            else if (Kind.Machine->Kind == EMachine::Generator)
+                Made.Add({CastChecked<AFGBuildableGenerator>(Default), CastChecked<AFGBuildableGenerator>(Default)->GetDefaultPowerProductionCapacity()});
+        const int32 Classes = Before.Num();
+        for (TActorIterator<AFGBuildableFactory> It(World); It; ++It)
+            if (const FKind *Kind = KindOf(*It); Kind && Kind->Draws() && !It->IsActorBeingDestroyed())
+                Before.Add({*It, It->GetDefaultProducingPowerConsumption()});
+        TWeakObjectPtr<AFGBuildableFactory> New;
+        for (const float Percent : {50.f, 200.f, 1.f, 0.f, 100.f})
+        {
+            Choose(Percent);
+            if (Percent == 0.f)
+            {
+                New = Machine(World, TEXT("HypersmelterMk1"), FVector(0, 0, 300000), nullptr, nullptr);
+                Subsystem->Tick(0.f);
+            }
+            int32 Right = 0, Grid = 0, Same = 0;
+            FString Wrong;
+            const auto OnGrid = [](const AFGBuildableFactory *M) {
+                const UFGPowerInfoComponent *Info = M->GetPowerInfo();
+                const float Full = M->GetProducingPowerConsumption();
+                return Info && M->RunsOnPower() && FMath::IsNearlyEqual(Info->GetMaximumTargetConsumption(), Full, Full * 1e-3f) &&
+                       (!M->IsProducing() || FMath::IsNearlyEqual(Info->GetTargetConsumption(), Full, Full * 1e-3f));
+            };
+            for (int32 I = 0; I < Before.Num(); ++I)
+            {
+                const auto &[M, Was] = Before[I];
+                const float Now = M->GetDefaultProducingPowerConsumption(), Want = FMath::Max(1.f, FMath::RoundToFloat(Was * Percent / 100.f));
+                const bool bRight = Percent == 0.f ? Now > 0.f && Now < .01f : Percent == 100.f ? Now == Was : FMath::Abs(Now - Want) <= (Percent == 1.f ? 1.f : 0.f), bGrid = I < Classes || OnGrid(M);
+                Right += bRight, Grid += bGrid;
+                if ((!bRight || !bGrid) && Wrong.IsEmpty())
+                    Wrong = FString::Printf(TEXT("; first wrong %s: %.3f MW of %.0f, asks %.3f, most %.3f"), *GetNameSafe(M), Now, Was,
+                                            M->GetPowerInfo() ? M->GetPowerInfo()->GetTargetConsumption() : -1.f, M->GetPowerInfo() ? M->GetPowerInfo()->GetMaximumTargetConsumption() : -1.f);
+            }
+            for (const auto &[G, MW] : Made)
+                Same += G->GetDefaultPowerProductionCapacity() == MW;
+            Check(Classes > 100 && Before.Num() > Classes && Right == Before.Num() && Grid == Before.Num() && Made.Num() && Same == Made.Num(),
+                  FString::Printf(TEXT("power use %.0f%%: %d of %d figures right (%d in the build menu), %d on the grid, %d of %d generators the same%s"), Percent, Right, Before.Num(), Classes, Grid,
+                                  Same, Made.Num(), *Wrong));
+        }
+        Check(New.IsValid() && OnPower(New.Get()), FString::Printf(TEXT("built at 0%% power use, then 100%%: draws %.0f MW, at most %.0f from the grid"), New.IsValid() ? New->GetProducingPowerConsumption() : -1.f,
+                                                                  New.IsValid() && New->GetPowerInfo() ? New->GetPowerInfo()->GetMaximumTargetConsumption() : -1.f));
+        if (New.IsValid())
+            New->Destroy();
+    }
+    static bool OnPower(const AFGBuildableFactory *M)
+    {
+        const float Want = GetDefault<AFGBuildableFactory>(M->GetClass())->GetDefaultProducingPowerConsumption();
+        return Want > 1.f && M->GetProducingPowerConsumption() == Want && M->GetPowerInfo() && M->GetPowerInfo()->GetMaximumTargetConsumption() == Want;
+    }
+
     /** Tops a slot up to a level (at most its size: a fuel slot holds 20 s of fuel) and gives what went in. */
     static double TopUp(UFGInventoryComponent *Inventory, int32 Slot, TSubclassOf<UFGItemDescriptor> Type, int32 To)
     {
@@ -2463,6 +2527,7 @@ struct FHypermachinesSelfTest
                     Check(Slot == 50000, FString::Printf(TEXT("extractor after its Hyper pressurizer was swapped: slot %d (thousandths of a m³), want 50000"), Slot));
                 }
                 CheckPower(World);
+                CheckPowerUse(World);
                 UE_LOG(LogHypermachines, Display, TEXT("SELFTEST %s, %d passed, %d failed"),
                        bReloaded ? *FString::Printf(TEXT("loaded, %d Flux rates checked"), LoadedRates) : TEXT("done"), Passes, Failures);
             }

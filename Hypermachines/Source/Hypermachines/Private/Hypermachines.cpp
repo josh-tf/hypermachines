@@ -197,7 +197,7 @@ struct FKind
     bool IsPump() const { return Machine->Kind == EMachine::FluidExtractor || Machine->Kind == EMachine::Pressurizer || Machine->Kind == EMachine::Collector; } // rated by pipe, in m³
     bool IsGenerator() const { return Machine->Kind == EMachine::Generator || Machine->Kind == EMachine::Geothermal; }
     bool IsStorage() const { return Machine->Kind == EMachine::Storage; }
-    bool Draws() const { return !IsGenerator() && !IsStorage(); } // PowerFor gives at least 1 MW: keep anything that draws none out of it
+    bool Draws() const { return !IsGenerator() && !IsStorage(); } // PowerFor never gives 0: keep anything that draws none out of it
     // A tier's rate and its Flux's most: belts' (items), for a pump pipes' (m³), for a generator k times its vanilla fuel (or MW), for
     // power storage k times its vanilla MWh.
     float RateOf(int32 OfTier) const;
@@ -210,10 +210,14 @@ TMap<const UClass *, FKind> Kinds; // filled at startup, read only after
 // Bigger machines cost less per item; a 240,000/min Flux miner draws 2,839 MW against 45 GW for the 1,000 Mk3s it replaces.
 // ponytail: exponent is a first pass, balance once played.
 constexpr float PowerExponent = .6f;
+float PowerUse = 1.f; // the power setting: SyncPower
+/** A whole number of MW with the setting applied. Never 0: the game gives a building that draws exactly 0 no power info, and it would
+ * go on running free once the setting is raised. So 1 kW at 0%, which every window shows as 0 MW. */
+float ScaledMW(float MW) { return PowerUse > 0.f ? FMath::Max(1.f, float(FMath::RoundToInt(MW * PowerUse))) : .001f; }
 // MW: a variable-power machine's recipe's average (RecipeMW), else the row's.
 float PowerFor(const FKind &Kind, float Rate, float MW = 0.f)
 {
-    return FMath::Max(1.f, float(FMath::RoundToInt((MW > 0.f ? MW : Kind.Machine->MW) * FMath::Pow(FMath::Max(Rate, 0.f) / Kind.Machine->Rate, PowerExponent))));
+    return ScaledMW(FMath::Max(1.f, float(FMath::RoundToInt((MW > 0.f ? MW : Kind.Machine->MW) * FMath::Pow(FMath::Max(Rate, 0.f) / Kind.Machine->Rate, PowerExponent)))));
 }
 const FKind *KindOf(const UObject *Machine) { return Machine ? Kinds.Find(Machine->GetClass()) : nullptr; }
 bool IsFlux(const UObject *Machine)
@@ -1684,6 +1688,23 @@ FText Describe(const FKind &Kind)
 }
 
 const TCHAR *const CostsKey = TEXT("Hypermachines.Costs"); // session setting: HyperCosts.h
+const TCHAR *const PowerKey = TEXT("Hypermachines.Power"); // session setting, in %
+/** The power setting's value in this world, on host and clients (HyperCosts.h, Sync). True when it has changed. */
+bool SyncPower(const UWorld *World)
+{
+    const auto *Settings = World ? World->GetSubsystem<USessionSettingsManager>() : nullptr;
+    const UFGUserSettingApplyType *Setting = Settings ? Settings->FindUserSetting(PowerKey) : nullptr;
+    if (!Setting)
+        return false;
+    const FVariant Value = Setting->GetAppliedValue();
+    const EVariantTypes Type = Value.GetType();
+    const float Percent = Type == EVariantTypes::Float    ? Value.GetValue<float>()
+                          : Type == EVariantTypes::Double ? float(Value.GetValue<double>())
+                          : Type == EVariantTypes::Int32  ? float(Value.GetValue<int32>())
+                                                          : 100.f;
+    const float Use = FMath::Clamp(FMath::RoundToFloat(Percent), 0.f, 200.f) / 100.f;
+    return Use != std::exchange(PowerUse, Use);
+}
 // The Hyper Blueprint Designers: children of the vanilla Mk.3 with their own size (scripts/make-assets.py sets it and moves the
 // terminal and storage to the new edge). Saving, loading and building blueprints is all the game's own code.
 struct FDesigner
@@ -2050,12 +2071,28 @@ void UHypermachinesGameInstanceModule::DispatchLifecycleEvent(ELifecyclePhase Ph
         SetUpDesigners();
     }
     if (Phase == ELifecyclePhase::INITIALIZATION)
+    {
         SessionSettings.Add(HyperCosts::Create(this, CostsKey, UHypermachinesSettingsCategory::StaticClass(), 0.f,
             NSLOCTEXT("Hypermachines", "CostsName", "Research and build costs"),
             NSLOCTEXT("Hypermachines", "CostsTip", "What this mod's research and buildings cost in this save. Applies straight away.\n\nStandard: the normal costs.\n\nEarly game: "
                                 "parts you can make much sooner.\n\nFree: no parts needed. Research is still done in order.\n\nDismantling gives "
                                 "back what a building costs at the time, not what you paid."),
             {NSLOCTEXT("Hypermachines", "CostsStandard", "Standard"), NSLOCTEXT("Hypermachines", "CostsEarly", "Early game"), NSLOCTEXT("Hypermachines", "CostsFree", "Free")}));
+        auto *Power = NewObject<USMLSessionSetting>(this, TEXT("Power"));
+        Power->StrId = PowerKey;
+        Power->DisplayName = NSLOCTEXT("Hypermachines", "PowerName", "Power use (%)");
+        Power->ToolTip = NSLOCTEXT("Hypermachines", "PowerTip", "How much power this mod's machines draw in this save, against their normal figures. Applies straight away, "
+                                   "to every player. Generators and power storage stay the same.\n\nAt 0% they draw next to nothing, but still need a power line.");
+        Power->WidgetsToCreate = {FSettingsWidgetLocationDescriptor(UHypermachinesSettingsCategory::StaticClass(), UHypermachinesSettingsCategory::StaticClass(), nullptr, 1.f)};
+        Power->ApplyType = UFGUserSettingApplyType::StaticClass();
+        auto *Slider = NewObject<UFGUserSetting_Slider>(Power);
+        Slider->MinValue = Slider->MinDisplayValue = 0.f;
+        Slider->MaxValue = Slider->MaxDisplayValue = 200.f;
+        Slider->MaxFractionalDigits = 0;
+        Slider->DefaultSliderValue = 100.f;
+        Power->ValueSelector = Slider;
+        SessionSettings.Add(Power);
+    }
     Super::DispatchLifecycleEvent(Phase);
     if (Phase == ELifecyclePhase::INITIALIZATION)
         FHypermachinesHooks::Install();
@@ -2372,10 +2409,11 @@ void AHypermachinesSubsystem::Tick(float DeltaSeconds)
     TSet<const AFGBuildableFactory *> Live;
     const TSet<TWeakObjectPtr<AFGBuildableFrackingExtractor>> WasBoosted = MoveTemp(FHypermachinesHooks::Boosted);
     FHypermachinesHooks::Boosted.Reset();
+    const bool bNewPower = SyncPower(GetWorld()); // Configure gives it to the built ones
     for (const auto &[Class, Kind] : Kinds)
     {
-        if (Kind.Tier == Tiers)
-            FHypermachinesHooks::SetDefaultPower(Class, Kind, StartRate(this, Kind, Local));
+        if (Kind.Tier == Tiers || bNewPower)
+            FHypermachinesHooks::SetDefaultPower(Class, Kind, Kind.Tier == Tiers ? StartRate(this, Kind, Local) : Kind.TierRate());
         for (TActorIterator<AFGBuildableFactory> It(GetWorld(), const_cast<UClass *>(Class)); It; ++It)
             if (It->GetClass() == Class && !It->IsActorBeingDestroyed())
             {
