@@ -1,5 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Configuration/ModConfiguration.h"
+#include "FGBuildCategory.h"
 #include "FGRecipe.h"
 #include "FGRemoteCallObject.h"
 #include "FGSaveInterface.h"
@@ -33,6 +35,31 @@ class HYPERMACHINES_API UHypermachinesDescriptor : public UFGBuildingDescriptor
   public:
     /** Named ours, placed just after the vanilla building it is built on, with its icons. */
     void Setup(UClass *Buildable, UClass *VanillaDescriptor, const FText &Name, const FText &Description, float Order);
+    /** In the Hyper tab, or in the vanilla building's. Its section is the vanilla one in both. */
+    void PlaceInMenu(bool bInHyperTab);
+
+  private:
+    UPROPERTY()
+    TSubclassOf<UFGCategory> InlineCategory;
+};
+
+/** The shared "Hyper" build menu tab. The other Hyper mods define the same one; all use the first one loaded (HyperTab in
+ * Hypermachines.cpp), so one tab holds whichever are installed. */
+UCLASS()
+class HYPERMACHINES_API UHypermachinesHyperCategory : public UFGBuildCategory
+{
+    GENERATED_BODY()
+  public:
+    UHypermachinesHyperCategory();
+};
+
+/** Client-side preferences (pause menu > Mods): where the build menu shows the machines. */
+UCLASS()
+class HYPERMACHINES_API UHypermachinesConfig : public UModConfiguration
+{
+    GENERATED_BODY()
+  public:
+    UHypermachinesConfig();
 };
 
 UCLASS(Blueprintable)
@@ -175,6 +202,11 @@ class HYPERMACHINES_API UHypermachinesGameInstanceModule : public UGameInstanceM
   public:
     UHypermachinesGameInstanceModule();
     virtual void DispatchLifecycleEvent(ELifecyclePhase Phase) override;
+
+  private:
+    /** Moves the machines to the Hyper tab or back, as the player's setting says; also when they change it. */
+    UFUNCTION()
+    void PlaceInMenu();
 };
 
 UCLASS()

@@ -166,6 +166,16 @@ msgid "Feed it {0} to get {1} on its belt: it fills those first, and the rest go
 msgstr "封装：从传送带送入“{0}”即可得到“{1}”，优先封装，其余从管道输出。"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "仅限你自己游戏的偏好设置，不会影响其他玩家。"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigName"
+msgid "Hypermachines"
+msgstr "Hypermachines"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,Constructor"
 msgid "Hyperconstructor"
 msgstr "Hyperconstructor"
@@ -274,6 +284,21 @@ msgstr "Hyper Geothermal Generator"
 msgctxt "Hypermachines,GeothermalInfo"
 msgid "Makes {1} times a vanilla Geothermal Generator's power: {0} MW on average on a normal geyser."
 msgstr "发电量是普通地热发电机的 {1} 倍：在普通间歇泉上平均 {0} 兆瓦。"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "显示在建造菜单的Hyper标签页中"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabTip"
+msgid "Off: each machine sits just after the vanilla building it's based on.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "关闭：每台机器紧跟在它所基于的游戏自带建筑之后。\n\n开启：移至单独的 Hyper 选项卡，与已安装的其他 Hyper 模组共用。"
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,ListLast"

@@ -24,7 +24,7 @@ mkdir -p "$dest/Content"
 # A failed machines.py would give an empty list (set -e misses a failing substitution in a for-list), so check it first.
 assets=$(python3 "$root/scripts/machines.py")
 [[ -n $assets ]] || { echo "machines.py listed no assets" >&2; exit 1; }
-for asset in $assets; do
+for asset in $assets Icons/T_HyperCategory_128; do
     [[ -f "$dest/Content/$asset.uasset" ]] || { echo "Missing generated asset: $asset" >&2; exit 1; }
 done
 # After the content, which starts from an empty folder.

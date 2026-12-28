@@ -166,6 +166,16 @@ msgid "Feed it {0} to get {1} on its belt: it fills those first, and the rest go
 msgstr "포장: 벨트로 '{0}'을(를) 넣으면 '{1}'이(가) 벨트로 나옵니다. 포장이 먼저이고 나머지는 파이프로 나갑니다."
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "내 게임에만 적용되는 설정으로, 다른 플레이어에게는 영향을 주지 않습니다."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,ConfigName"
+msgid "Hypermachines"
+msgstr "Hypermachines"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,Constructor"
 msgid "Hyperconstructor"
 msgstr "Hyperconstructor"
@@ -274,6 +284,21 @@ msgstr "Hyper Geothermal Generator"
 msgctxt "Hypermachines,GeothermalInfo"
 msgid "Makes {1} times a vanilla Geothermal Generator's power: {0} MW on average on a normal geyser."
 msgstr "일반 지열 발전기의 {1}배 전력을 생산합니다. 일반 간헐천에서 평균 {0} MW."
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "건설 메뉴의 Hyper 탭에 표시"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,HyperTabTip"
+msgid "Off: each machine sits just after the vanilla building it's based on.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "끄기: 각 기계가 바탕이 된 게임 기본 건물 바로 뒤에 표시됩니다.\n\n켜기: 전용 Hyper 탭으로 이동하며, 다른 Hyper 모드가 설치되어 있으면 함께 사용합니다."
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,ListLast"
