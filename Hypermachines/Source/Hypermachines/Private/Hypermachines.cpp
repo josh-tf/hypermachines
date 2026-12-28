@@ -1298,6 +1298,18 @@ class FHypermachinesHooks
             if (UpgradeTarget(Hit.GetActor(), Self->GetBuildClass()))
                 Scope.Override(true);
         });
+        // The game keeps extractors out of Blueprint Designers, by a list each player's game has its own copy of. Platform Expansion
+        // Program (nodes you build, also in a designer) takes them off it, but as the world starts, before a joining player has the
+        // list: they still can't place one. So with that mod, ours are let in when the hologram starts, after the game has looked at
+        // the list. A miner still needs its node.
+        SUBSCRIBE_METHOD_VIRTUAL_AFTER(AFGHologram::BeginPlay, GetMutableDefault<AFGHologram>(), [](AFGHologram *Self) {
+            const UClass *Building = Self->GetBuildClass();
+            if (!Kinds.Contains(Building) || !Building->IsChildOf<AFGBuildableResourceExtractor>() || !HasPlatformExpansion())
+                return;
+            static const FBoolProperty *Allowed = FindFProperty<FBoolProperty>(AFGHologram::StaticClass(), TEXT("mCanBePlacedInBlueprintDesigner"));
+            if (Allowed)
+                Allowed->SetPropertyValue_InContainer(Self, true);
+        });
         // Copy and Paste carry a Flux's rate. The copy is the local player's; the paste goes to the server as a typed rate does.
         const auto Copied = [](const UObject *Self, UFGFactoryClipboardSettings *Settings) {
             if (IsFlux(Self))
@@ -1388,6 +1400,18 @@ class FHypermachinesHooks
         });
 #endif
     }
+
+    static bool HasPlatformExpansion()
+    {
+#if HYPERMACHINES_SELFTEST
+        if (bPretendPlatformExpansion)
+            return true;
+#endif
+        return FModuleManager::Get().IsModuleLoaded(TEXT("PEP_Mod"));
+    }
+#if HYPERMACHINES_SELFTEST
+    static inline bool bPretendPlatformExpansion = false;
+#endif
 
     /** A pasted clipboard: the copied Flux rate, onto a Flux of the same machine only. The paste goes to the server as a typed rate does. */
     static void Paste(AFGBuildableFactory *Self, UFGFactoryClipboardSettings *Settings, AFGPlayerController *Player)

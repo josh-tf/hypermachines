@@ -7,6 +7,7 @@
 #include "FGBlueprintSubsystem.h"
 #include "FGBuildableSubsystem.h"
 #include "FGCharacterPlayer.h"
+#include "FGConstructDisqualifier.h"
 #include "FGGameState.h"
 #include "FGPlayerController.h"
 #include "FGResearchManager.h"
@@ -202,6 +203,37 @@ struct FHypermachinesDesignerSelfTest
         Check(FMath::Abs(Out - 307.4) < 5 && FMath::Abs(Terminal - 346.5) < 5,
               FString::Printf(TEXT("%s: storage %.0f and terminal %.0f outside the front edge (vanilla: 307, 347)"), Size.Asset, Out, Terminal));
         Frame(Designer.Get(), Size.Tiles, Size.Asset);
+        if (Index == 0)
+            Miners();
+    }
+
+    // Miners in a designer, with the game's own list as a player who joins a Platform Expansion Program game has it: refused as the
+    // vanilla one is, and ours let in only with that mod.
+    static void Miners()
+    {
+        const auto Refused = [](UClass *Recipe) {
+            AFGHologram *H = Recipe ? AFGHologram::SpawnHologramFromRecipe(Recipe, Controller->GetPawn(), Designer->GetActorLocation() + FVector(0, 0, 400), Controller->GetPawn()) : nullptr;
+            if (!H)
+                return -1;
+            H->SetInsideBlueprintDesigner(Designer.Get());
+            H->PostHologramPlacement(FHitResult(ForceInit));
+            TArray<TSubclassOf<UFGConstructDisqualifier>> Against;
+            H->GetConstructDisqualifiers(Against);
+            const bool bInside = H->GetBlueprintDesigner() == Designer.Get(); // the game works it out again from where the hologram is
+            H->Destroy();
+            if (!bInside)
+                return -1;
+            return Against.Contains(UFGCDNotAllowedInBlueprint::StaticClass()) ? 1 : 0;
+        };
+        UClass *Vanilla = LoadClass<UObject>(nullptr, TEXT("/Game/FactoryGame/Recipes/Buildings/Recipe_MinerMk3.Recipe_MinerMk3_C"));
+        for (const bool bWith : {false, true})
+        {
+            FHypermachinesHooks::bPretendPlatformExpansion = bWith;
+            const int32 Theirs = Refused(Vanilla), Mk1 = Refused(::Load(TEXT("Recipe_HyperminerMk1"))), Flux = Refused(::Load(TEXT("Recipe_HyperminerFlux")));
+            Check(Theirs == 1 && Mk1 == !bWith && Flux == !bWith,
+                  FString::Printf(TEXT("miners in a designer, Platform Expansion Program %d: refused vanilla %d, Hyperminer Mk.1 %d, Flux %d"), bWith, Theirs, Mk1, Flux));
+        }
+        FHypermachinesHooks::bPretendPlatformExpansion = false;
     }
 
     // What is seen and walked on, which mDimensions doesn't size: every floor, border and cage part once, out to the edges, and a
