@@ -371,9 +371,19 @@ msgid "Hyper Particle Accelerator"
 msgstr "Hyper Particle Accelerator"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,PowerName"
+msgid "Power use (%)"
+msgstr "Consommation d'énergie (%)"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,PowerStorage"
 msgid "Hyper Power Storage"
 msgstr "Hyper Power Storage"
+
+#: Hypermachines.cpp
+msgctxt "Hypermachines,PowerTip"
+msgid "How much power this mod's machines draw in this save, against their normal figures. Applies straight away, to every player. Generators and power storage stay the same.\n\nAt 0% they draw next to nothing, but still need a power line."
+msgstr "Quantité d'énergie que consomment les machines de ce mod dans cette sauvegarde, par rapport à leurs valeurs normales. S'applique immédiatement, à tous les joueurs. Les générateurs et le stockage d'énergie ne changent pas.\n\nÀ 0 %, la consommation est presque nulle, mais une ligne électrique reste nécessaire."
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,PressurizerFluxInfo"
