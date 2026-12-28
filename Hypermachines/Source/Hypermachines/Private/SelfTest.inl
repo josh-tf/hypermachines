@@ -7,6 +7,7 @@
 // both). Never ship it.
 #include "Algo/AllOf.h"
 #include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildableConveyorLift.h"
 #include "Buildables/FGBuildablePipeline.h"
 #include "Buildables/FGBuildableWire.h"
 #include "FGConstructDisqualifier.h"
@@ -909,8 +910,12 @@ struct FHypermachinesSelfTest
         }
     }
 
+#include "MergerRepro.inl"
+
     static void Run(AHypermachinesSubsystem *Store)
     {
+        if (FParse::Param(FCommandLine::Get(), TEXT("MergerRepro"))) // instead of the checks; needs Hyperbelt
+            return ScrapRepro(Store);
         UWorld *World = Store->GetWorld();
         // A loaded save: the rates set before saving are back.
         int32 Loaded = 0;
