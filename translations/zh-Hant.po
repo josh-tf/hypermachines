@@ -267,8 +267,8 @@ msgstr "每分鐘燃燒你輸入數量的{2}（流體以立方公尺計），最
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,GeneratorInfo"
-msgid "Makes {0} MW, {1} times a vanilla generator: it burns {1} times the fuel and water."
-msgstr "發電 {0} 百萬瓦，是一般發電機的 {1} 倍：燃料和水的消耗也是 {1} 倍。"
+msgid "Makes {0} MW, {1} times as much as the game's own, and uses {1} times as much to run."
+msgstr "發電 {0} 百萬瓦，是遊戲內建發電機的 {1} 倍，運作消耗也是 {1} 倍。"
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,GeothermalFluxInfo"

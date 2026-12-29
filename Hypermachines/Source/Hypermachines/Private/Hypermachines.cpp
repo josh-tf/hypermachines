@@ -1647,7 +1647,7 @@ FText Describe(const FKind &Kind)
         return bFlux ? FText::Format(NSLOCTEXT("Hypermachines", "GeneratorFluxInfo",
                                                "Burns as much {2} a minute as you type (m³ for a fluid), up to {0}, and makes power in step: up to {1} MW. Use it to set the rate."),
                                      Rate, MW, FuelName(Kind))
-                     : FText::Format(NSLOCTEXT("Hypermachines", "GeneratorInfo", "Makes {0} MW, {1} times a vanilla generator: it burns {1} times the fuel and water."), MW,
+                     : FText::Format(NSLOCTEXT("Hypermachines", "GeneratorInfo", "Makes {0} MW, {1} times as much as the game's own, and uses {1} times as much to run."), MW,
                                      FText::AsNumber(GeneratorScale[Kind.Tier]));
     }
     case EMachine::Pressurizer:
