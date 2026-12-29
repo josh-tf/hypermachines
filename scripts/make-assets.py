@@ -243,7 +243,9 @@ editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal
 reduction = unreal.StaticMeshReductionOptions()
 reduction.set_editor_property("auto_compute_lod_screen_size", False)
 levels = []
-for triangles, screen in ((1.0, 1.0), (0.5, 0.2), (0.2, 0.07)):
+# Unreal's reducer pulls single corners out of a shape, so it bends. These distances keep that under a pixel, and a
+# fifth of the triangles lost whole pieces of the rings at any distance. Models under 1,500 triangles stay full: they bent up close.
+for triangles, screen in ((1.0, 1.0), (0.5, 0.15)):
     level = unreal.StaticMeshReductionSettings()
     level.set_editor_property("percent_triangles", triangles)
     level.set_editor_property("screen_size", screen)
@@ -266,7 +268,7 @@ def model(name, tier):
     for g, w in ((got.origin, want[0]), (got.box_extent, want[1])):
         if max(abs(a - b) for a, b in zip((g.x, g.y, g.z), w)) > 3:
             raise RuntimeError("%s was imported with the wrong size or axes: %s, wanted centre %s extent %s" % (name, got, *want))
-    if editor.set_lods(mesh, reduction) != len(levels):
+    if mesh.get_num_triangles(0) >= 1500 and editor.set_lods(mesh, reduction) != len(levels):
         raise RuntimeError("Could not make LODs for " + name)
     return save(mesh)
 
