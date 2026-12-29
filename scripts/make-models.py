@@ -140,7 +140,7 @@ def smelter(tier, game):
         for spot in ((-120, 370), (120, 370)):
             column(*nearest(block, *spot), 130, 268, 10, 2)
     if tier >= 5:  # a band round the tower top
-        hug(section(game, 420, lambda x, y: y < -190 and abs(x) < 200), 420, 10)
+        hug(section(game, 420, lambda x, y: y < -190 and abs(x) < 200), 421, 10)  # its lip clear of the game's face at z 429
     if tier >= 6:  # the chimney crowned
         crown(cx, cy, top + 5, 22)
     if tier == FLUX:  # a band round the body's shoulders too
@@ -167,7 +167,7 @@ def constructor(tier, game):
         for x, y in ((-345, -290), (345, -290), (-345, 290), (345, 290)):
             beacon(x, y, ground(x, y, 400))
     if tier == FLUX:  # a band round the roof frame
-        hug(section(game, 580, lambda x, y: abs(x) < 250 and -200 < y < 200), 580, 8)
+        hug(section(game, 580, lambda x, y: abs(x) < 250 and -200 < y < 200), 582, 8)  # its lip clear of the frame's face at z 576
 
 
 
@@ -199,7 +199,7 @@ def foundry(tier, game):
     stack, block = (lambda x, y: -370 < x < -30 and -400 < y < -140), (lambda x, y: -30 < x < 370 and -400 < y < 320)
     for keep, z, t in ((stack, 380, 2), (block, 250, 2), (stack, 300, 4), (block, 200, 4)):
         if tier >= t:
-            hug(section(game, z, keep), z, 10)
+            hug(section(game, z, keep), z, 10, depth=9)  # clear of the game's face at x 377
     if tier >= 3:  # beacons on the high roof's corners
         for x, y in ((60, -330), (290, -330), (60, 280), (290, 280)):
             beacon(x, y, ground(x, y, 600))
@@ -267,7 +267,7 @@ def oil_pump(tier, game):
         for x, y in ((-120, -280), (120, -280), (-120, 380), (120, 380)):
             beacon(x, y, ground(x, y, 2000))
     if tier >= 6:  # a band round the head
-        hug(section(game, 1630, lambda x, y: True), 1630, 10)
+        hug(section(game, 1630, lambda x, y: True), 1630, 10, depth=9)  # clear of the head's back
     if tier == FLUX:  # the tank lids crowned
         for x in (-208, 208):
             crown(x, -433, ground(x, -433, 1000), 60)
@@ -525,7 +525,7 @@ def pressurizer(tier, game):
         for x, y in ((0, 300), (-260, -150), (260, -150)):
             beacon(x, y, ground(x, y, 1400))
     if tier >= 6:  # a band low on the body's roof part, between the tubes
-        hug(section(game, 930, body), 930, 10)
+        hug(section(game, 930, body), 930, 10, depth=9)  # clear of the game's face at y 395
     if tier == FLUX:  # and the nozzle's top crowned too
         cx, cy, r = circle(section(game, 1320, nozzle))
         crown(cx, cy, 1320, r + 2)
@@ -735,7 +735,9 @@ for machine, row in MACHINES.items():
             game = cluster(game, VANILLA / row["folder"] / row["animated"], row["copies"][name])
         PARTS[machine](tier, game)
         full = machine + name
-        low, high = export(ROOT / "assets" / ("SM_%s.obj" % full), [o for o in bpy.data.objects if o.type == "MESH" and o not in game])
+        ours = [o for o in bpy.data.objects if o.type == "MESH" and o not in game]
+        settle(ours)  # among ours only: a part must keep off the game's own faces by its place
+        low, high = export(ROOT / "assets" / ("SM_%s.obj" % full), ours)
         limits = row["limits"][name] if isinstance(row["limits"], dict) else row["limits"]
         if any(a < b for a, b in zip(low, limits[0])) or any(a > b for a, b in zip(high, limits[1])):
             raise RuntimeError("%s sticks out of the game's building: %s %s" % (full, low, high))
@@ -743,7 +745,6 @@ for machine, row in MACHINES.items():
         if previews:
             shade_ours(linear(TIER_COLOURS[tier - 1]))
             preview(previews / full)
-            ours = [o for o in bpy.data.objects if o.type == "MESH" and o not in game]
             preview(previews / (full + "_close"), ((1, -1, .5), (-1, 1, .5), (1, 1, .3), (-1, -1, .3)), focus=ours, distance=.9)
         icon(machine, stock, tier)
 (ROOT / "assets/bounds.json").write_text(json.dumps(bounds, indent=1))
