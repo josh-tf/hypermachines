@@ -150,6 +150,14 @@ Every machine of a tier costs the same. Byproducts must still be taken away, as 
 
 Use the same mod version on host and clients, and keep a backup of saves you test with.
 
+## Works with
+
+None of these are needed, but they work well together:
+
+- **[Hyperbelt](https://github.com/josh-tf/hyperbelt)**: one belt of the same tier feeds a machine, whatever the recipe.
+- **[Hyperpipes](https://github.com/josh-tf/hyperpipes)**: the same for fluids.
+- **[Hypermonitors](https://github.com/josh-tf/hypermonitors)**: monitors show what a machine makes, how close it is to full speed and the power it uses. Generators, sinks and power storage work too.
+
 ## Help translate
 
 Hypermachines follows your game's language. It comes in English, German, French, Italian, Spanish, Brazilian Portuguese, Polish, Russian, Ukrainian, Japanese, Korean, and Simplified and Traditional Chinese.
