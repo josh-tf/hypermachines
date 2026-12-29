@@ -267,8 +267,8 @@ msgstr "Verbrennt so viel {2} pro Minute, wie du eingibst (m³ bei Flüssigkeite
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,GeneratorInfo"
-msgid "Makes {0} MW, {1} times a vanilla generator: it burns {1} times the fuel and water."
-msgstr "Erzeugt {0} MW, das {1}-Fache eines normalen Generators: Er verbrennt das {1}-Fache an Brennstoff und Wasser."
+msgid "Makes {0} MW, {1} times as much as the game's own, and uses {1} times as much to run."
+msgstr "Erzeugt {0} MW, das {1}-Fache des Generators im Grundspiel, und verbraucht im Betrieb auch das {1}-Fache."
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,GeothermalFluxInfo"

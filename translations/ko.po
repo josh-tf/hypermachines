@@ -267,8 +267,8 @@ msgstr "입력한 만큼의 {2}을(를) 분당 태우며(유체는 m³) 최대 {
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,GeneratorInfo"
-msgid "Makes {0} MW, {1} times a vanilla generator: it burns {1} times the fuel and water."
-msgstr "{0} MW를 생산합니다. 일반 발전기의 {1}배로, 연료와 물도 {1}배 소모합니다."
+msgid "Makes {0} MW, {1} times as much as the game's own, and uses {1} times as much to run."
+msgstr "{0} MW를 생산합니다. 게임 기본 발전기의 {1}배이며, 가동에 드는 소모량도 {1}배입니다."
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,GeothermalFluxInfo"
