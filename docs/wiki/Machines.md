@@ -69,7 +69,7 @@ They work as the vanilla ones do. A blueprint saved in one does not load into th
 
 ## The Flux
 
-A Flux has no fixed rate. Use a placed one (the interact key), type a rate and press Enter, or click **Set rate**. The buttons under the box fill in each tier's rate and the most it can do. **Cancel**, E or Esc closes the window. **Machine menu** opens the machine's own window, where you pick its recipe.
+A Flux has no fixed rate. Use a placed one (the interact key), type a rate and press Enter, or click **Set rate**. The buttons under the box fill in each tier's rate and the most it can do. **Cancel**, your interact key or Esc closes the window. Tab moves between its buttons and fields, and Enter or Space presses the button with the white outline. **Machine menu** opens the machine's own window, where you pick its recipe.
 
 | Machine | What you type | Most |
 | --- | --- | --- |

@@ -31,6 +31,11 @@ msgid "Cancel"
 msgstr "Скасувати"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,BoxClose"
+msgid "Close"
+msgstr "Закрити"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,BoxHintCollector"
 msgid "m³ collected a minute, out of the air. Up to {0}."
 msgstr "Кубометрів за хвилину, зібраних із повітря. До {0}."
@@ -82,8 +87,8 @@ msgstr "МВт·год, які він зберігає; заряджається
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,BoxKeys"
-msgid "Enter to set · E or Esc to close"
-msgstr "Enter — задати · E або Esc — закрити"
+msgid "Enter to set · {0} or Esc to close"
+msgstr "Enter — задати · {0} або Esc — закрити"
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,BoxLabel"

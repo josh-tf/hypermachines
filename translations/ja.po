@@ -31,6 +31,11 @@ msgid "Cancel"
 msgstr "キャンセル"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,BoxClose"
+msgid "Close"
+msgstr "閉じる"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,BoxHintCollector"
 msgid "m³ collected a minute, out of the air. Up to {0}."
 msgstr "空気中から回収する毎分の量（m³）。最大{0}。"
@@ -82,8 +87,8 @@ msgstr "蓄えるMWh。同じ値のMWまで充電する。最大{0}。蓄えて�
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,BoxKeys"
-msgid "Enter to set · E or Esc to close"
-msgstr "Enterで設定 · EまたはEscで閉じる"
+msgid "Enter to set · {0} or Esc to close"
+msgstr "Enterで設定 · {0}またはEscで閉じる"
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,BoxLabel"

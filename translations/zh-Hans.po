@@ -31,6 +31,11 @@ msgid "Cancel"
 msgstr "取消"
 
 #: Hypermachines.cpp
+msgctxt "Hypermachines,BoxClose"
+msgid "Close"
+msgstr "关闭"
+
+#: Hypermachines.cpp
 msgctxt "Hypermachines,BoxHintCollector"
 msgid "m³ collected a minute, out of the air. Up to {0}."
 msgstr "每分钟从空气中收集的立方米数。至多{0}。"
@@ -82,8 +87,8 @@ msgstr "它储存的兆瓦时；充电功率最多为同样数值的兆瓦。最
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,BoxKeys"
-msgid "Enter to set · E or Esc to close"
-msgstr "Enter键设置 · E或Esc键关闭"
+msgid "Enter to set · {0} or Esc to close"
+msgstr "Enter键设置 · {0}或Esc键关闭"
 
 #: Hypermachines.cpp
 msgctxt "Hypermachines,BoxLabel"
