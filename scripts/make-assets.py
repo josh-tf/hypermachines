@@ -13,7 +13,7 @@ from pathlib import Path
 import unreal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from machines import DESIGNERS, MACHINES, TIERS, VANILLA_DESIGNER, designer_frame, sections  # noqa: E402
+from machines import DESIGNERS, MACHINES, TIERS, VANILLA_DESIGNER, designer_frame, sections
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 base = "/Game/FactoryGame/Buildable/Factory/"
@@ -375,7 +375,7 @@ for name, machine in MACHINES.items():
             connection.set_editor_property("relative_location", CONNECTION + unreal.Vector(0, -800, 0))
         unreal.BlueprintEditorLibrary.compile_blueprint(building)
         save(building)
-        for i, (x, y) in enumerate(machine["copies"][tier]):
+        for i in range(len(machine["copies"][tier])):
             body, copy = component(building, "HyperBattery%d" % i)[1], component(building, "HyperBatteryLid%d" % i)[1]
             if body is None or copy is None or body.get_editor_property("static_mesh") != main.get_editor_property("static_mesh") or copy.get_editor_property("anim_class") != lid.get_editor_property("anim_class"):
                 raise RuntimeError("Build_%s%s did not keep battery %d" % (name, tier, i))

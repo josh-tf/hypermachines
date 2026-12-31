@@ -337,10 +337,10 @@ so Nuclear's water (240 m³/min × k) fits Hyperpipes Mk.6 at the top:
 
 | k | Mk.1 ×10 | Mk.2 ×25 | Mk.3 ×50 | Mk.4 ×100 | Mk.5 ×175 | Mk.6 ×250 | Flux typed, ≤ ×250 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Coal (75 MW, 15 coal + 45 m³ water/min) | 0.75 GW | 1.9 GW | 3.75 GW | 7.5 GW | 13 GW | 19 GW (3,750 coal, 11,250 m³) |
-| Fuel (250 MW, 20 m³ fuel/min) | 2.5 GW | 6.3 GW | 12.5 GW | 25 GW | 44 GW | 63 GW (5,000 m³ fuel) |
-| Nuclear (2,500 MW, 0.2 rods + 240 m³ water, 10 waste/min) | 25 GW | 63 GW | 125 GW | 250 GW | 438 GW | 625 GW (50 rods, 60,000 m³, 2,500 waste) |
-| Geothermal (avg 100/200/400 MW by purity) | 2 GW | 5 GW | 10 GW | 20 GW | 35 GW | 50 GW (normal node) |
+| Coal (75 MW, 15 coal + 45 m³ water/min) | 0.75 GW | 1.9 GW | 3.75 GW | 7.5 GW | 13 GW | 19 GW (3,750 coal, 11,250 m³) | up to Mk.6's |
+| Fuel (250 MW, 20 m³ fuel/min) | 2.5 GW | 6.3 GW | 12.5 GW | 25 GW | 44 GW | 63 GW (5,000 m³ fuel) | up to Mk.6's |
+| Nuclear (2,500 MW, 0.2 rods + 240 m³ water, 10 waste/min) | 25 GW | 63 GW | 125 GW | 250 GW | 438 GW | 625 GW (50 rods, 60,000 m³, 2,500 waste) | up to Mk.6's |
+| Geothermal (avg 100/200/400 MW by purity) | 2 GW | 5 GW | 10 GW | 20 GW | 35 GW | 50 GW (normal node) | up to Mk.6's |
 
 A fuel batch tick turned out unneeded: the game's power tick already loads as many pieces as a step burns. What capped
 coal was the belt (one item a step, 1,800 a minute at 30 Hz) and what stalled Nuclear was its waste (findings section 9).
