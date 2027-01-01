@@ -23,4 +23,4 @@ Problems and suggestions go to [GitHub issues](https://github.com/josh-tf/hyperm
 
 Satisfactory 1.2.6 (CL520140) with SML 3.12.1. Windows client, plus Windows and Linux dedicated servers. The mod is in beta: use the same version on host and clients, and keep a backup of saves you test with.
 
-These pages describe Hypermachines 0.8.1.
+These pages describe Hypermachines 0.8.2.

@@ -1,6 +1,6 @@
 # Tiers and numbers
 
-These are the figures for Hypermachines 0.8.1, on the **Standard** cost setting and 100% power use unless it says otherwise.
+These are the figures for Hypermachines 0.8.2, on the **Standard** cost setting and 100% power use unless it says otherwise.
 
 ## Rates
 
